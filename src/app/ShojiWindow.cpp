@@ -38,6 +38,7 @@
 #include <string.h>
 
 #include "ShojiApp.h"
+#include "ShojiAccountsView.h"
 #include "ShojiLinkLabel.h"
 #include <sen/SenAttrValues.h>
 #include <sen/SenRepeatPicker.h>
@@ -137,6 +138,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     }
 
     fEntityView->Populate(fAttrs, &fValues);
+    RefreshAccounts();
 
     BGroupView* panel = new BGroupView(B_VERTICAL, 0);
     panel->SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
@@ -382,6 +384,8 @@ void ShojiWindow::MessageReceived(BMessage* message)
                     RefreshPicture();
                 if (!fPendingPlace.IsEmpty() && shoji::IsRelationAttribute(name) && shoji::OpenLinkedPlace(fRef, fPendingPlace.String()))
                     fPendingPlace = "";
+                if (ShojiAccountsView::IsAccountsAttribute(name))
+                    RefreshAccounts();
                 ExternalChange(name);
             }
             break;
@@ -806,6 +810,15 @@ void ShojiWindow::Revert()
     }
     UpdateTitle();
     UpdateRevertButton();
+}
+
+// The accounts that the person holds (a row of the form of a person): read from the relations of the file.
+void ShojiWindow::RefreshAccounts()
+{
+    if (fEntityView == NULL || fEntityView->GetView() == NULL)
+        return;
+    if (ShojiAccountsView* accounts = dynamic_cast<ShojiAccountsView*>(fEntityView->GetView()->FindView("accounts")))
+        accounts->SetPerson(fRef);
 }
 
 // An attribute was changed, by this window or by someone else. Our own writes find the file as we know it and are ignored.

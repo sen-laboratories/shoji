@@ -3,6 +3,7 @@
  * SPDX-FileCopyrightText: 2026 SEN Labs e.U.
  */
 #include "PersonView.h"
+#include "../../../app/ShojiAccountsView.h"
 #include <Catalog.h>
 
 #undef B_TRANSLATION_CONTEXT
@@ -13,8 +14,10 @@ PersonView::PersonView() : FormView("Person View") {
     AddField("foaf:name", B_TRANSLATE("Full name"));
     AddField("foaf:givenName", B_TRANSLATE("Given name"));
     AddField("foaf:familyName", B_TRANSLATE("Family name"));
-    // the nickname is the handle that Robin searches the services for (with or without the @; a Fediverse handle is user@server, one of Bluesky a domain): called Nickname as in People and the ontology
-    AddField("foaf:nick", B_TRANSLATE("Nickname"));
+    // the nickname is the attribute of People (META:nickname, the same for the Contact): a short name of the person; the accounts on the net are Accounts that the person holds
+    AddField("META:nickname", B_TRANSLATE("Nickname"));
+    // the accounts of the person on the net (Account relation; the view is named after the relation and is filled by the window)
+    AddView(B_TRANSLATE("Accounts"), new ShojiAccountsView("accounts"));
     AddField("schema:jobTitle", B_TRANSLATE("Job title"));
     AddField("schema:worksFor", B_TRANSLATE("Company"));
     AddField("schema:homeLocation", B_TRANSLATE("Location"));

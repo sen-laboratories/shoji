@@ -52,6 +52,17 @@ BTextControl* FormView::AddField(const char* attribute, const char* label)
     return field;
 }
 
+void FormView::AddView(const char* label, BView* view)
+{
+    BStringView* labelView = new BStringView(NULL, label);
+    labelView->SetAlignment(B_ALIGN_RIGHT);
+    // (a row that is several lines high: the label is beside the first)
+    labelView->SetExplicitAlignment(BAlignment(B_ALIGN_RIGHT, B_ALIGN_TOP));
+    GridLayout()->AddView(labelView, 0, fRows);
+    GridLayout()->AddView(view, 1, fRows);
+    fRows++;
+}
+
 void FormView::Finish()
 {
     GridLayout()->SetColumnWeight(0, 0);

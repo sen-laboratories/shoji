@@ -72,6 +72,7 @@ class ShojiWindow : public BWindow
 
         // changes of the attributes by others (the file is watched)
         void                ExternalChange(const char* name);
+        void                RefreshAccounts();
         void                AdoptFileValue(const char* name);
         void                AskAboutExternalChange(const ShojiAttribute& attr, const char* external, const char* mine);
         void                ShowUserEditError(const ShojiAttribute& attr, status_t errorCode);

@@ -85,7 +85,7 @@ FindLinkedPlace(const entry_ref& file, const BString& text, entry_ref* place)
 LinkKind
 LinkKindOf(const char* attribute, const char* mimeType)
 {
-    if (strcmp(attribute, "foaf:homepage") == 0 || strcmp(attribute, "schema:url") == 0 || strcmp(attribute, "schema:contentUrl") == 0 || strcmp(attribute, "SEN:meetingUrl") == 0)
+    if (strcmp(attribute, "foaf:homepage") == 0 || strcmp(attribute, "foaf:accountServiceHomepage") == 0 || strcmp(attribute, "foaf:accountProfilePage") == 0 || strcmp(attribute, "schema:url") == 0 || strcmp(attribute, "schema:contentUrl") == 0 || strcmp(attribute, "SEN:meetingUrl") == 0)
         return kWebLink;
     if (strcmp(attribute, "foaf:mbox") == 0)
         return kMailLink;
