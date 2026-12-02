@@ -23,6 +23,7 @@ class BMenuBar;
 #include "ShojiView.h"
 
 class BGroupView;
+class ShojiFormScroller;
 
 namespace sen {
 class StripeView;
@@ -92,6 +93,7 @@ class ShojiWindow : public BWindow
         BButton*            fRevertButton;
         BMenuBar*           fMenuBar;
         BGroupView*         fPanel;
+        ShojiFormScroller*  fScroller;
         float               fPictureHeight;
         sen::StripeView*    fStripe;            // the picture on the left, which is replaced when the thumbnail of the file is written (the place enricher does that a moment after the window was opened)
         BString             fMimeType;          // the type of the file shown

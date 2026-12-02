@@ -13,6 +13,8 @@
 #include <Bitmap.h>
 #include <Button.h>
 #include <Roster.h>
+#include <Screen.h>
+#include <ScrollBar.h>
 #include <ControlLook.h>
 #include <CheckBox.h>
 #include <Entry.h>
@@ -41,6 +43,7 @@
 #include "ShojiApp.h"
 #include "ShojiAccountsView.h"
 #include "ShojiAddAccountWindow.h"
+#include "ShojiFormScroller.h"
 #include "ShojiLinkLabel.h"
 #include <sen/SenAttrValues.h>
 #include <sen/SenRepeatPicker.h>
@@ -79,6 +82,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     fRevertButton(NULL),
     fMenuBar(NULL),
     fPanel(NULL),
+    fScroller(NULL),
     fPictureHeight(0),
     fStripe(NULL)
 {
@@ -168,7 +172,10 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     fPictureHeight = picture != NULL ? picture->Bounds().Height() + 1 : 0;
     fStripe = new sen::StripeView(picture, full);
     root->AddView(fStripe);
-    root->AddView(panel);
+    // (the form scrolls if the window is lower than it needs: it can be made as low as one likes)
+    fScroller = new ShojiFormScroller(panel);
+    root->AddView(fScroller);
+    root->AddView(fScroller->ScrollBar());
     fPanel = panel;
     ConnectControls();
     ApplyReadOnly();
@@ -184,7 +191,11 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     if (aligned > needed * 1.35f)
         aligned = needed;
     const float pictureArea = margin * 2 + fPictureHeight;
-    ResizeTo(Bounds().Width(), ceilf(std::max(needed, std::max(aligned, pictureArea))) + MenuBarHeight());
+    // (a form that is higher than the screen: the window gets what the screen has, the rest is scrolled)
+    float height = ceilf(std::max(needed, std::max(aligned, pictureArea))) + MenuBarHeight();
+    BScreen screen(this);
+    height = std::min(height, std::max(screen.Frame().Height() - 120, 300.0f));
+    ResizeTo(Bounds().Width(), height);
     AlignForm();
 
     // others may change the attributes while the window is open
@@ -477,6 +488,8 @@ void ShojiWindow::AlignForm()
 
     const float top = std::max(margin, floorf(centre - formHeight / 2));
     fPanel->GroupLayout()->SetInsets(0, top, margin, margin);
+    if (fScroller != NULL)
+        fScroller->Update();
 }
 
 void ShojiWindow::WindowActivated(bool active)
@@ -849,6 +862,8 @@ void ShojiWindow::RefreshAccounts()
     }
     if (ShojiAccountsView* accounts = dynamic_cast<ShojiAccountsView*>(fEntityView->GetView()->FindView("accounts")))
         accounts->SetPerson(fRef);
+    if (fScroller != NULL)
+        fScroller->Update();
 }
 
 // An attribute was changed, by this window or by someone else. Our own writes find the file as we know it and are ignored.

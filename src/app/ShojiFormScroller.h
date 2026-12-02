@@ -1,0 +1,35 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 SEN Labs e.U.
+ */
+#pragma once
+
+#include <View.h>
+
+class BScrollBar;
+
+/**
+ * Holds the form of an entity (a view that is laid out by its own layout) and scrolls it vertically when the window is lower than the form needs: the window can be made as low as one likes, the
+ * form keeps its height and a scroll bar moves it. Its own minimum height is small (the form's would keep the window from getting lower); its preferred size is the form's, so a window opens as
+ * high as the form needs. The scroll bar is made here; put it beside the scroller (ScrollBar()).
+ */
+class ShojiFormScroller : public BView {
+    public:
+                            ShojiFormScroller(BView* content);
+
+        /** the vertical scroll bar of the scroller: it is a view of its own, to be added to the window beside the scroller */
+        BScrollBar*         ScrollBar() const { return fBar; }
+        /** the form changed what it needs (a row was added): fit it and the scroll bar again */
+        void                Update();
+
+        virtual void        AttachedToWindow();
+        virtual void        FrameResized(float width, float height);
+        virtual BSize       MinSize();
+        virtual BSize       MaxSize();
+        virtual BSize       PreferredSize();
+        virtual void        GetPreferredSize(float* width, float* height);
+
+    private:
+        BView*              fContent;
+        BScrollBar*         fBar;
+};
