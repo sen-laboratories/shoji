@@ -12,6 +12,7 @@
 #include <NodeMonitor.h>
 #include <Bitmap.h>
 #include <Button.h>
+#include <Roster.h>
 #include <ControlLook.h>
 #include <CheckBox.h>
 #include <Entry.h>
@@ -39,6 +40,7 @@
 
 #include "ShojiApp.h"
 #include "ShojiAccountsView.h"
+#include "ShojiAddAccountWindow.h"
 #include "ShojiLinkLabel.h"
 #include <sen/SenAttrValues.h>
 #include <sen/SenRepeatPicker.h>
@@ -63,6 +65,8 @@ static const ssize_t kMaxThumbnailSize = 4 * 1024 * 1024;
 static const float kPictureHeight = 128;
 static const uint32 kMsgRevert = 'SHrv';
 static const uint32 kMsgExternalChoice = 'SHxc';
+static const uint32 kMsgAddAccount = 'SHaa';
+static const char* const kRobinSignature = "application/x-vnd.sen-plugin.sen-labs.person-enricher";
 
 ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     BRect(BPoint(320.0, 128.0), BSize(580.0, 576.0)),
@@ -390,6 +394,12 @@ void ShojiWindow::MessageReceived(BMessage* message)
             }
             break;
         }
+        case kMsgAddAccount:
+            (new ShojiAddAccountWindow(this, BMessenger(this)))->Show();
+            break;
+        case kMsgAccountEntered:
+            AddAccount(message->GetString("account", ""), message->GetString("service", ""));
+            break;
         case kMsgExternalChoice:
         {
             // which: 0 keeps the change in the field, 1 takes the value of the file
@@ -812,11 +822,31 @@ void ShojiWindow::Revert()
     UpdateRevertButton();
 }
 
+// The user typed an account of the person: Robin makes the Account file beside the person and relates it (it says what is wrong, and the row follows when the relation is stored).
+void ShojiWindow::AddAccount(const char* account, const char* service)
+{
+    BMessage add(B_REFS_RECEIVED);
+    add.AddRef("refs", &fRef);
+    add.AddString("account", account);
+    add.AddString("service", service);
+    status_t result = be_roster->Launch(kRobinSignature, &add);
+    if (result == B_ALREADY_RUNNING)
+        result = B_OK;
+    if (result != B_OK)
+        ShowUserError("Add account", "Robin, which adds the account, could not be started. Install the package sen_plugin_person_enricher.", result);
+}
+
 // The accounts that the person holds (a row of the form of a person): read from the relations of the file.
 void ShojiWindow::RefreshAccounts()
 {
     if (fEntityView == NULL || fEntityView->GetView() == NULL)
         return;
+    // (the button of the row asks for an account)
+    if (BButton* add = dynamic_cast<BButton*>(fEntityView->GetView()->FindView("add-account"))) {
+        add->SetMessage(new BMessage(kMsgAddAccount));
+        add->SetTarget(this);
+        add->SetEnabled(fWritable);
+    }
     if (ShojiAccountsView* accounts = dynamic_cast<ShojiAccountsView*>(fEntityView->GetView()->FindView("accounts")))
         accounts->SetPerson(fRef);
 }

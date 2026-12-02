@@ -4,7 +4,11 @@
  */
 #include "PersonView.h"
 #include "../../../app/ShojiAccountsView.h"
+#include <Button.h>
 #include <Catalog.h>
+#include <ControlLook.h>
+#include <GroupLayout.h>
+#include <GroupView.h>
 
 #undef B_TRANSLATION_CONTEXT
 #define B_TRANSLATION_CONTEXT "PersonView"
@@ -17,7 +21,15 @@ PersonView::PersonView() : FormView("Person View") {
     // the nickname is the attribute of People (META:nickname, the same for the Contact): a short name of the person; the accounts on the net are Accounts that the person holds
     AddField("META:nickname", B_TRANSLATE("Nickname"));
     // the accounts of the person on the net (Account relation; the view is named after the relation and is filled by the window)
-    AddView(B_TRANSLATE("Accounts"), new ShojiAccountsView("accounts"));
+    // (below the accounts: the button that asks for one)
+    BGroupView* accounts = new BGroupView(B_VERTICAL, be_control_look->DefaultLabelSpacing());
+    accounts->GroupLayout()->AddView(new ShojiAccountsView("accounts"));
+    BButton* add = new BButton("add-account", B_TRANSLATE("Add account" B_UTF8_ELLIPSIS), NULL);
+    add->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_TOP));
+    accounts->GroupLayout()->AddView(add);
+    // (the column of the fields takes the width of the window: the row does not limit it)
+    accounts->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+    AddView(B_TRANSLATE("Accounts"), accounts);
     AddField("schema:jobTitle", B_TRANSLATE("Job title"));
     AddField("schema:worksFor", B_TRANSLATE("Company"));
     AddField("schema:homeLocation", B_TRANSLATE("Location"));
