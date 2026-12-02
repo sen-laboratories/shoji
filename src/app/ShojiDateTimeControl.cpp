@@ -52,6 +52,8 @@ public:
         :
         BPrivate::TimeEdit(name, sections, message)
     {
+        // (its border and arrows are at its right edge: a change of its width draws all of it again)
+        SetFlags(Flags() | B_FULL_UPDATE_ON_RESIZE);
     }
 
     virtual void Draw(BRect updateRect)

@@ -199,12 +199,23 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     if (aligned > needed * 1.35f)
         aligned = needed;
     const float pictureArea = margin * 2 + fPictureHeight;
-    // (a form that is higher than the screen: the window gets what the screen has, the rest is scrolled)
-    float height = ceilf(std::max(needed, std::max(aligned, pictureArea))) + MenuBarHeight();
+    // The whole form is the most that the window shows below its menu bar: no empty space below it. A form that fits on the screen fixes the height (the window is
+    // made wider or narrower only; nothing is scrolled, and the form does not move while the window is resized); a form that is higher than the screen gets what the
+    // screen has, the rest is scrolled.
+    const float formArea = ceilf(std::max(needed, std::max(aligned, pictureArea)));
     BScreen screen(this);
-    height = std::min(height, std::max(screen.Frame().Height() - 120, 300.0f));
-    ResizeTo(Bounds().Width(), height);
+    const float screenHeight = std::max(screen.Frame().Height() - 120, 300.0f) - MenuBarHeight();
+    const bool fits = formArea <= screenHeight;
+    fScroller->SetHeightLimits(fits ? formArea : std::min(formArea, 120.0f), formArea);
+    ResizeTo(Bounds().Width(), (fits ? formArea : screenHeight) + MenuBarHeight());
     AlignForm();
+    // (the form with the margins that AlignForm() gave it may ask a pixel more than reckoned: the window follows it, so no scroll bar is left for that pixel)
+    const float panelHeight = ceilf(fPanel->MinSize().Height());
+    if (fits && panelHeight > formArea && panelHeight <= screenHeight) {
+        fScroller->SetHeightLimits(panelHeight, panelHeight);
+        ResizeTo(Bounds().Width(), panelHeight + MenuBarHeight());
+        AlignForm();
+    }
 
     // others may change the attributes while the window is open
     BNode node(&fRef);

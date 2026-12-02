@@ -17,7 +17,9 @@ ShojiFormScroller::ShojiFormScroller(BView* content)
     :
     BView("form scroller", B_FRAME_EVENTS | B_WILL_DRAW),
     fContent(content),
-    fBar(NULL)
+    fBar(NULL),
+    fMinHeight(kMinHeight),
+    fMaxHeight(B_SIZE_UNLIMITED)
 {
     SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
     AddChild(fContent);
@@ -73,14 +75,14 @@ ShojiFormScroller::Update()
 BSize
 ShojiFormScroller::MinSize()
 {
-    return BSize(fContent->MinSize().width, kMinHeight);
+    return BSize(fContent->MinSize().width, fMinHeight);
 }
 
 
 BSize
 ShojiFormScroller::MaxSize()
 {
-    return BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED);
+    return BSize(B_SIZE_UNLIMITED, fMaxHeight);
 }
 
 
@@ -88,7 +90,7 @@ BSize
 ShojiFormScroller::PreferredSize()
 {
     const BSize preferred = fContent->PreferredSize();
-    return BSize(std::max(preferred.width, fContent->MinSize().width), std::max(preferred.height, kMinHeight));
+    return BSize(std::max(preferred.width, fContent->MinSize().width), std::min(std::max(preferred.height, fMinHeight), fMaxHeight));
 }
 
 
@@ -98,4 +100,13 @@ ShojiFormScroller::GetPreferredSize(float* width, float* height)
     const BSize size = PreferredSize();
     *width = size.width;
     *height = size.height;
+}
+
+
+void
+ShojiFormScroller::SetHeightLimits(float minHeight, float maxHeight)
+{
+    fMinHeight = minHeight;
+    fMaxHeight = std::max(minHeight, maxHeight);
+    InvalidateLayout();
 }

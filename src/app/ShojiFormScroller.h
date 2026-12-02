@@ -21,6 +21,8 @@ class ShojiFormScroller : public BView {
         BScrollBar*         ScrollBar() const { return fBar; }
         /** the form changed what it needs (a row was added): fit it and the scroll bar again */
         void                Update();
+        /** the heights that the scroller may take (the window keeps to them): the whole form fixes both when it fits on the screen, else the most is the form's height */
+        void                SetHeightLimits(float minHeight, float maxHeight);
 
         virtual void        AttachedToWindow();
         virtual void        FrameResized(float width, float height);
@@ -32,4 +34,6 @@ class ShojiFormScroller : public BView {
     private:
         BView*              fContent;
         BScrollBar*         fBar;
+        float               fMinHeight;
+        float               fMaxHeight;
 };
