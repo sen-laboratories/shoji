@@ -66,6 +66,8 @@ status_t ShojiGenericFormView::Populate(const ShojiAttributeList& attrs, const B
         values->FindString(attr.name.String(), &text);
 
         BControl* control = CreateDataControl(attr, text.String());
+        // what the attribute is (its description in the ontology): the help of the field
+        shoji::SetFieldHelp(control, attr.description.String());
         if (ShojiListControl* list = dynamic_cast<ShojiListControl*>(control)) {
             // the label on top of the left column, the list across the right one
             BStringView* label = new BStringView("label", attr.label.String());

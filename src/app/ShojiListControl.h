@@ -6,8 +6,13 @@
 
 #include <Alignment.h>
 #include <Control.h>
+#include <Message.h>
+#include <Messenger.h>
 #include <String.h>
 
+#include <vector>
+
+class BBitmap;
 class BListView;
 class BScrollView;
 class BTextView;
@@ -28,6 +33,13 @@ class ShojiValueEditor;
  * when a change is complete (the same moment: every change of a list is one).
  *
  * ListText() is the text that was set as long as the list was not changed: a value that somebody wrote as `a; b` is not rewritten as `a;b` by looking at it.
+ *
+ * A list can also show what is not one attribute (the accounts of a person, which are relations): SetExternalTarget(). Its values are then set with SetEntries() (with an icon and
+ * a tooltip each), and what the user does is told to the target instead of being done in the list: a value that is typed (kExternalAdd, with the hint of the menu item that asked
+ * for it), the selected value that is deleted (kExternalDelete) and the one that is opened by a double click or Enter (kExternalOpen), each with the data of its entry. The target
+ * sets the entries again when the change is made.
+ *
+ * In the column of lists of a form (FormColumns) the list fills the height that it gets (SetFillsHeight): the lists of the column share its height by the number of their values.
  */
 class ShojiListControl : public BControl {
 public:
@@ -49,6 +61,26 @@ public:
     /** the list and its field can send to the control (the mouse and the keys are what they hand to it): for tests */
     bool                IsConnected() const;
 
+    /** the list takes the height that its place gives (at least a few rows); in a column of lists it asks for a share of the height by the number of its values */
+    void                SetFillsHeight(bool fills);
+    int32               CountValues() const;
+
+    /** a value of a list that is not an attribute: its text, its icon (the list owns it), its tooltip and what the target needs to know of it */
+    struct Entry {
+        Entry() : icon(NULL) {}
+        BString     text;
+        BBitmap*    icon;
+        BString     tip;
+        BMessage    data;
+    };
+    /** the list shows values of something else (see above): adding, deleting and opening are told to @p target */
+    void                SetExternalTarget(const BMessenger& target);
+    bool                IsExternal() const { return fExternal.IsValid(); }
+    /** the values of an external list; the icons are taken over */
+    void                SetEntries(std::vector<Entry>& entries);
+    /** an item of the context menu that adds a value of a kind (Add GitHub account…): @p hint goes with the value that is typed */
+    void                AddChoice(const char* label, const char* hint);
+
     virtual void        AttachedToWindow();
     virtual void        MessageReceived(BMessage* message);
     virtual void        SetEnabled(bool enabled);
@@ -59,7 +91,11 @@ public:
         kDeleteValue    = 'LCrm',
         kEditValue      = 'LCed',
         kEditorKept     = 'LCok',
-        kEditorCancelled= 'LCcn'
+        kEditorCancelled= 'LCcn',
+        // what an external list tells its target (with "text" and "hint", or "data", and "list": the name of the control)
+        kExternalAdd    = 'LCxa',
+        kExternalDelete = 'LCxd',
+        kExternalOpen   = 'LCxo'
     };
 
 private:
@@ -71,6 +107,8 @@ private:
     void                _DeleteSelected();
     void                _Changed();
     void                _SizeForValues();
+    void                _UpdateWeight();
+    void                _OpenSelected();
 
     BListView*          fList;
     BScrollView*        fScroll;
@@ -81,4 +119,8 @@ private:
     bool                fEdited;
     BString             fOriginal;
     BMessage*           fModificationMessage;
+    bool                fFillsHeight;
+    BMessenger          fExternal;
+    BMessage            fChoices;       // "label" and "hint" of the items that add a value of a kind
+    BString             fAddHint;       // the hint of the value that is being typed
 };

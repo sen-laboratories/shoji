@@ -9,6 +9,7 @@
 #include <InterfaceDefs.h>
 #include <TextControl.h>
 #include <TextView.h>
+#include <ToolTip.h>
 #include <fs_attr.h>
 
 #include <cerrno>
@@ -103,6 +104,7 @@ void AttributesFromMimeInfo(const BMessage& attrInfo, ShojiAttributeList* attrs)
         attr.editable = false;
         attrInfo.FindBool("attr:editable", i, &attr.editable);
         attr.list = sen::ListConfigAt(attrInfo, i);
+        attr.description = sen::DescriptionAt(attrInfo, i);
 
         attrs->push_back(attr);
     }
@@ -590,6 +592,24 @@ void SetControlEditable(BControl* control, bool editable)
     view->SetViewColor(background);
     view->SetLowColor(background);
     view->Invalidate();
+}
+
+void SetFieldHelp(BView* view, const char* help)
+{
+    if (view == NULL || help == NULL || help[0] == '\0')
+        return;
+    BString own;
+    if (BTextToolTip* tip = dynamic_cast<BTextToolTip*>(view->ToolTip()))
+        own = tip->Text();
+    if (own.IsEmpty() || own == help)
+        view->SetToolTip(help);
+    else if (own.FindFirst(help) < 0) {
+        BString text(help);
+        text << "\n\n" << own;
+        view->SetToolTip(text.String());
+    }
+    for (int32 i = 0; BView* child = view->ChildAt(i); i++)
+        SetFieldHelp(child, help);
 }
 
 }   // namespace shoji

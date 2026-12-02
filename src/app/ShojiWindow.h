@@ -20,6 +20,7 @@ class BMenuBar;
 #include <sen/SenFilterMenu.h>
 
 #include "ShojiAttributes.h"
+#include "ShojiNames.h"
 #include "ShojiView.h"
 
 class BGroupView;
@@ -75,6 +76,17 @@ class ShojiWindow : public BWindow
         void                ExternalChange(const char* name);
         void                RefreshAccounts();
         void                AddAccount(const char* account, const char* service);
+        void                OpenAccount(const BMessage& data);
+        void                RemoveAccount(const BMessage& data);
+
+        // the full name and the first and last name follow each other while they are typed, as far as that is sure (see ShojiNames.h)
+        bool                HasNameFields();
+        void                RememberNames();
+        void                NameEdited(const char* name);
+        void                SetNameField(const char* name, const char* text);
+        void                PrefillNames();
+        // the type of the file, what it is (its long description), as the help of the Semantic Type field
+        void                ShowTypeHelp();
         void                AdoptFileValue(const char* name);
         void                AskAboutExternalChange(const ShojiAttribute& attr, const char* external, const char* mine);
         void                ShowUserEditError(const ShojiAttribute& attr, status_t errorCode);
@@ -99,4 +111,7 @@ class ShojiWindow : public BWindow
         BString             fMimeType;          // the type of the file shown
         std::vector<sen::FilterPopUpMenu*> fFilterMenus;    // the lists of common values that follow the text fields of attributes with values (ConnectControls)
         BString             fPendingPlace;  // the text of a Location that the place enricher is looking up: its place is opened when it is linked
+        shoji::NameLink     fNameLink;      // the name fields before the last change
+        bool                fNameSync;      // the window sets a name field itself: no change of the user
+        std::set<std::string> fAutoNamed;   // name fields that followed another one and are stored with it
 };

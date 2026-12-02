@@ -1,4 +1,4 @@
-1	English	application/x-vnd.sen-labs.shoji	1653274744
+1	English	application/x-vnd.sen-labs.shoji	1069253964
 File	ShojiMessageWindow		File
 The value is not valid for this attribute, the previous one has been restored.	ShojiWindow		The value is not valid for this attribute, the previous one has been restored.
 About Shoji	ShojiWindow		About Shoji
@@ -15,7 +15,6 @@ Service	AccountView		Service
 Attendees	EventView		Attendees
 Groups	PersonView		Groups
 Address	PlaceView		Address
-Account:	ShojiAddAccountWindow		Account:
 Semantic Type	BookView		Semantic Type
 '%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%	ShojiWindow		'%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%
 The file could not be written.	ShojiMessageWindow		The file could not be written.
@@ -23,22 +22,24 @@ Job title	PersonView		Job title
 Shoji is the default application of 1 file type.	ShojiSettingsWindow		Shoji is the default application of 1 file type.
 Description	PersonView		Description
 Address	ContactView		Address
+First name	PersonView		First name
 Citations	InstitutionView		Citations
 Subjects	BookView		Subjects
 Type	PlaceView		Type
 (empty)	ShojiWindow		(empty)
 Abstract	PaperView		Abstract
+Last name	PersonView		Last name
 Phone	PersonView		Phone
 E-Mail	PersonView		E-Mail
 Open access	PaperView		Open access
 Date	BookView		Date
 Location	EventView		Location
 Defaults	ShojiMessageWindow		Defaults
-This file has no attributes to show.	ShojiGenericFormView		This file has no attributes to show.
 OK	ShojiWindow		OK
 Ends	ShojiWindow		Ends
+This file has no attributes to show.	ShojiGenericFormView		This file has no attributes to show.
 Description	EventView		Description
-Add account	ShojiAddAccountWindow		Add account
+Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile. A name alone (a GitHub, X or Bluesky name) is added with the item of the context menu.\nDouble-click an account to open its page; Delete removes it from the person (its file stays).	ShojiWindow		Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile. A name alone (a GitHub, X or Bluesky name) is added with the item of the context menu.\nDouble-click an account to open its page; Delete removes it from the person (its file stays).
 DOI	PaperView		DOI
 Full name	InstitutionView		Full name
 Same as	InstitutionView		Same as
@@ -47,13 +48,12 @@ Country	InstitutionView		Country
 Semantic Type	InstitutionView		Semantic Type
 A type that has no template gets a form made from its attributes.	ShojiSettingsWindow		A type that has no template gets a form made from its attributes.
 Edit	ShojiMessageInspector		Edit
-Given name	PersonView		Given name
 Oh no.	ShojiApp		Oh no.
 Semantic Type	PlaceView		Semantic Type
-Add account…	PersonView		Add account…
 This repeat says more than can be set here; OK replaces it.	ShojiWindow		This repeat says more than can be set here; OK replaces it.
 Copy value	ShojiMessageInspector		Copy value
 End	EventView		End
+Open	ShojiListControl		Open
 ROR	InstitutionView		ROR
 E-Mail	ContactView		E-Mail
 Repeats	EventView		Repeats
@@ -82,7 +82,6 @@ All unassociated file types	ShojiSettingsWindow		All unassociated file types
 Meeting Type	EventView		Meeting Type
 Date	PaperView		Date
 Semantic Type	PersonView		Semantic Type
-Tell by the form	ShojiAddAccountWindow		Tell by the form
 The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher.	ShojiLinkLabel		The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher.
 Pages	BookView		Pages
 Semantic Type	EventView		Semantic Type
@@ -99,6 +98,8 @@ Topics	InstitutionView		Topics
 Region	PlaceView		Region
 Failed to resolve input file.	ShojiApp		Failed to resolve input file.
 Keep my change	ShojiWindow		Keep my change
+Add Bluesky account…	ShojiWindow		Add Bluesky account…
+Add GitHub account…	ShojiWindow		Add GitHub account…
 This is not an address that a web browser can open.	ShojiLinkLabel		This is not an address that a web browser can open.
 Oh no.	ShojiMessageWindow		Oh no.
 There is nothing to set here.	ShojiMessageView		There is nothing to set here.
@@ -113,14 +114,13 @@ Mobile	ContactView		Mobile
 Status	EventView		Status
 Attendance	EventView		Attendance
 Kind of work	PaperView		Kind of work
-Cancel	ShojiAddAccountWindow		Cancel
 Semantic Type	AccountView		Semantic Type
 The FileTypes preferences could not be started.	ShojiLinkLabel		The FileTypes preferences could not be started.
 Title	BookView		Title
 Where the event takes place. Click the label to look the place up and relate the event to it.	EventView		Where the event takes place. Click the label to look the place up and relate the event to it.
 Country	ContactView		Country
-Authors	BookView		Authors
 (removed)	ShojiWindow		(removed)
+Authors	BookView		Authors
 Event Type	EventView		Event Type
 Profile	AccountView		Profile
 ORCID	PersonView		ORCID
@@ -128,17 +128,14 @@ Phone	InstitutionView		Phone
 City	InstitutionView		City
 Nickname	PersonView		Nickname
 Organizer	EventView		Organizer
-Service of a plain name:	ShojiAddAccountWindow		Service of a plain name:
 Photo credit	PersonView		Photo credit
 Groups	ContactView		Groups
 On	ShojiWindow	the last day of a repeat	On
 Institution Type	InstitutionView		Institution Type
 Shoji opens what it is asked to open (the SEN menus, Open With).	ShojiSettingsWindow		Shoji opens what it is asked to open (the SEN menus, Open With).
-Add	ShojiAddAccountWindow		Add
 weeks	ShojiWindow		weeks
 Picture license	PlaceView		Picture license
 Detail: %detail%	ShojiWindow		Detail: %detail%
-A handle (@alice@mastodon.social, alice.bsky.social), a Matrix ID (@alice:matrix.org) or the address of a profile.	ShojiAddAccountWindow		A handle (@alice@mastodon.social, alice.bsky.social), a Matrix ID (@alice:matrix.org) or the address of a profile.
 Every	ShojiWindow		Every
 Citations	PaperView		Citations
 PDF	PaperView		PDF
@@ -147,12 +144,12 @@ View	ShojiMessageWindow		View
 Full name	PersonView		Full name
 Longitude	PlaceView		Longitude
 Title	PaperView		Title
-Family name	PersonView		Family name
 Country	PlaceView		Country
 Description	AccountView		Description
 Inspector	ShojiMessageWindow		Inspector
 Accounts	PersonView		Accounts
 days	ShojiWindow		days
+Add X account…	ShojiWindow		Add X account…
 Cancel	ShojiWindow		Cancel
 Add…	ShojiListControl		Add…
 Associate Shoji with:	ShojiSettingsWindow		Associate Shoji with:
@@ -162,7 +159,6 @@ After	ShojiWindow		After
 Settings…	ShojiMessageWindow		Settings…
 City	PlaceView		City
 File	ShojiWindow		File
-Account	ShojiAccountsView		Account
 (read-only)	ShojiMessageWindow		(read-only)
 All file types with a template, too	ShojiSettingsWindow		All file types with a template, too
 Authors	PaperView		Authors
@@ -174,9 +170,9 @@ Company	ContactView		Company
 Double-click a value to change it, the empty part (or + ) to add one.\nDelete removes the selected value.	ShojiListControl		Double-click a value to change it, the empty part (or + ) to add one.\nDelete removes the selected value.
 Semantic Type	PaperView		Semantic Type
 (type of attribute '%name%' is not supported)	ShojiGenericFormView		(type of attribute '%name%' is not supported)
-ISBN	BookView		ISBN
 Repeat	ShojiWindow		Repeat
 Form	ShojiMessageWindow		Form
+ISBN	BookView		ISBN
 Duration	EventView		Duration
 City	ContactView		City
 Use the new value	ShojiWindow		Use the new value

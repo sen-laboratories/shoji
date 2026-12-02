@@ -3,8 +3,10 @@
  * SPDX-FileCopyrightText: 2026 SEN Labs e.U.
  */
 
+#include <Bitmap.h>
 #include <ControlLook.h>
 #include <Font.h>
+#include <GroupLayout.h>
 #include <GridLayout.h>
 #include <ListItem.h>
 #include <ListView.h>
@@ -15,19 +17,83 @@
 #include <ScrollView.h>
 #include <StringView.h>
 #include <TextView.h>
+#include <ToolTip.h>
 #include <Window.h>
 
 #include <algorithm>
+#include <math.h>
 #include <string>
 #include <vector>
 
 #include <sen/SenList.h>
 
 #include "ShojiListControl.h"
+#include "../templates/FormColumns.h"
 #include <Catalog.h>
 
 #undef B_TRANSLATION_CONTEXT
 #define B_TRANSLATION_CONTEXT "ShojiListControl"
+
+
+// ---- a value with an icon (the logo of the service of an account), a tooltip and the data that the target of an external list needs
+
+class ShojiListItem : public BStringItem {
+public:
+    ShojiListItem(const char* text, BBitmap* icon, const BString& tip, const BMessage& data)
+        :
+        BStringItem(text),
+        fIcon(icon),
+        fTip(tip),
+        fData(data)
+    {
+    }
+
+    virtual ~ShojiListItem()
+    {
+        delete fIcon;
+    }
+
+    const BString&  Tip() const { return fTip; }
+    const BMessage& Data() const { return fData; }
+
+    virtual void DrawItem(BView* owner, BRect frame, bool complete)
+    {
+        if (fIcon == NULL) {
+            BStringItem::DrawItem(owner, frame, complete);
+            return;
+        }
+        const rgb_color background = IsSelected() ? ui_color(B_LIST_SELECTED_BACKGROUND_COLOR) : owner->ViewColor();
+        if (IsSelected() || complete) {
+            owner->SetHighColor(background);
+            owner->FillRect(frame);
+        }
+        const float spacing = be_control_look->DefaultLabelSpacing();
+        float x = frame.left + spacing;
+        owner->SetDrawingMode(B_OP_ALPHA);
+        owner->SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+        owner->DrawBitmap(fIcon, BPoint(x, floorf(frame.top + (frame.Height() - fIcon->Bounds().Height()) / 2)));
+        owner->SetDrawingMode(B_OP_COPY);
+        x += fIcon->Bounds().Width() + 1 + spacing;
+
+        font_height height;
+        owner->GetFontHeight(&height);
+        owner->SetHighColor(ui_color(IsSelected() ? B_LIST_SELECTED_ITEM_TEXT_COLOR : B_LIST_ITEM_TEXT_COLOR));
+        owner->SetLowColor(background);
+        owner->DrawString(Text(), BPoint(x, floorf(frame.top + (frame.Height() + height.ascent - height.descent) / 2)));
+    }
+
+    virtual void Update(BView* owner, const BFont* font)
+    {
+        BStringItem::Update(owner, font);
+        if (fIcon != NULL)
+            SetHeight(std::max(Height(), fIcon->Bounds().Height() + 5));
+    }
+
+private:
+    BBitmap*    fIcon;
+    BString     fTip;
+    BMessage    fData;
+};
 
 
 // ---- the editor: a text field that lies over the value that is edited
@@ -102,11 +168,39 @@ public:
     ShojiValueList()
         :
         BListView("values", B_SINGLE_SELECTION_LIST),
-        fEditable(true)
+        fEditable(true),
+        fExternal(false),
+        fChoices(NULL),
+        fItemTip(NULL)
     {
     }
 
+    virtual ~ShojiValueList()
+    {
+        if (fItemTip != NULL)
+            fItemTip->ReleaseReference();
+    }
+
     void SetEditable(bool editable) { fEditable = editable; }
+    /** an external list (its values are opened, not edited) and the items of the menu that add a value of a kind */
+    void SetMenuConfig(bool external, const BMessage* choices) { fExternal = external; fChoices = choices; }
+
+    // a value with a tooltip of its own (the service of an account) shows it, elsewhere the tooltip of the list is shown
+    virtual bool GetToolTipAt(BPoint point, BToolTip** _tip)
+    {
+        ShojiListItem* item = dynamic_cast<ShojiListItem*>(ItemAt(IndexOf(point)));
+        if (item != NULL && !item->Tip().IsEmpty()) {
+            // (a new tip for another text: the tooltip is shown again when it changes)
+            if (fItemTip == NULL || item->Tip() != fItemTip->Text()) {
+                if (fItemTip != NULL)
+                    fItemTip->ReleaseReference();
+                fItemTip = new BTextToolTip(item->Tip().String());
+            }
+            *_tip = fItemTip;
+            return true;
+        }
+        return BListView::GetToolTipAt(point, _tip);
+    }
     /** where what the mouse and the keys do is sent: the control, once it is in a window */
     void SetControl(const BMessenger& control) { fControl = control; }
     bool HasControl() const { return fControl.IsValid(); }
@@ -170,6 +264,21 @@ private:
         add->SetEnabled(fEditable);
         remove->SetEnabled(fEditable && CurrentSelection() >= 0);
         menu->AddItem(add);
+        // (the values of a kind: Add GitHub account…)
+        const char* label = NULL;
+        for (int32 i = 0; fChoices != NULL && fChoices->FindString("label", i, &label) == B_OK; i++) {
+            BMessage* message = new BMessage(ShojiListControl::kAddValue);
+            message->AddString("hint", fChoices->GetString("hint", i, ""));
+            BMenuItem* choice = new BMenuItem(label, message);
+            choice->SetEnabled(fEditable);
+            menu->AddItem(choice);
+        }
+        if (fExternal) {
+            BMenuItem* open = new BMenuItem(B_TRANSLATE("Open"), new BMessage(ShojiListControl::kEditValue));
+            open->SetEnabled(CurrentSelection() >= 0);
+            menu->AddSeparatorItem();
+            menu->AddItem(open);
+        }
         menu->AddItem(remove);
         menu->SetTargetForItems(fControl);
         // (asynchronous: the menu is deleted by the looper when it is closed)
@@ -178,6 +287,9 @@ private:
 
     BMessenger  fControl;
     bool        fEditable;
+    bool        fExternal;
+    const BMessage* fChoices;
+    BTextToolTip*   fItemTip;
 };
 
 
@@ -190,7 +302,8 @@ ShojiListControl::ShojiListControl(const char* name, char separator, const char*
     fEditingNew(false),
     fSeparator(separator),
     fEdited(false),
-    fModificationMessage(NULL)
+    fModificationMessage(NULL),
+    fFillsHeight(false)
 {
     const float spacing = be_control_look->DefaultItemSpacing();
 
@@ -226,16 +339,92 @@ ShojiListControl::ShojiListControl(const char* name, char separator, const char*
 }
 
 // The list is as high as its values need, with an empty row below them to double-click (one for a language, five for authors at the most): the form does not
-// take more height than the values are worth, and a list with more values scrolls.
+// take more height than the values are worth, and a list with more values scrolls. A list that fills its place (in the column of lists) has a few rows at least and takes
+// what it gets: its share of the column follows the number of its values.
 void ShojiListControl::_SizeForValues()
 {
     font_height height;
     be_plain_font->GetHeight(&height);
-    const float row = height.ascent + height.descent + height.leading + 4;
-    const int32 rows = std::max<int32>(2, std::min<int32>(5, fList->CountItems() + 1));
-    fScroll->SetExplicitMinSize(BSize(B_SIZE_UNSET, row * rows));
-    fScroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, row * rows));
+    float row = height.ascent + height.descent + height.leading + 4;
+    // (values with an icon are higher)
+    for (int32 i = 0; i < fList->CountItems(); i++)
+        row = std::max(row, fList->ItemAt(i)->Height());
+    if (fFillsHeight) {
+        const float least = ceilf(row * 3);
+        fScroll->SetExplicitMinSize(BSize(B_SIZE_UNSET, least));
+        fScroll->SetExplicitPreferredSize(BSize(B_SIZE_UNSET, least));
+        fScroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
+        _UpdateWeight();
+    } else {
+        const int32 rows = std::max<int32>(2, std::min<int32>(5, fList->CountItems() + 1));
+        fScroll->SetExplicitMinSize(BSize(B_SIZE_UNSET, row * rows));
+        fScroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, row * rows));
+    }
     fScroll->InvalidateLayout();
+}
+
+// the share of the height of the column of lists: the number of values and the empty row to add one (empty lists share the column equally)
+void ShojiListControl::_UpdateWeight()
+{
+    if (fFillsHeight)
+        FormColumns::SetListWeight(this, CountValues() + 1);
+}
+
+void ShojiListControl::SetFillsHeight(bool fills)
+{
+    if (fFillsHeight == fills)
+        return;
+    fFillsHeight = fills;
+    SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, fills ? B_SIZE_UNLIMITED : B_SIZE_UNSET));
+    _SizeForValues();
+}
+
+int32 ShojiListControl::CountValues() const
+{
+    int32 count = fList->CountItems();
+    // (a value that is being made is no value yet)
+    if (fEditing >= 0 && fEditingNew)
+        count--;
+    return count;
+}
+
+void ShojiListControl::SetExternalTarget(const BMessenger& target)
+{
+    fExternal = target;
+    static_cast<ShojiValueList*>(fList)->SetMenuConfig(fExternal.IsValid(), &fChoices);
+    fList->SetToolTip((const char*)NULL);
+}
+
+void ShojiListControl::AddChoice(const char* label, const char* hint)
+{
+    fChoices.AddString("label", label);
+    fChoices.AddString("hint", hint);
+    static_cast<ShojiValueList*>(fList)->SetMenuConfig(fExternal.IsValid(), &fChoices);
+}
+
+void ShojiListControl::SetEntries(std::vector<Entry>& entries)
+{
+    if (fEditing >= 0)
+        _EndEdit(false);
+    while (BListItem* item = fList->RemoveItem((int32) 0))
+        delete item;
+    for (Entry& entry : entries) {
+        fList->AddItem(new ShojiListItem(entry.text.String(), entry.icon, entry.tip, entry.data));
+        entry.icon = NULL;
+    }
+    _SizeForValues();
+}
+
+// a value of an external list is opened by its target (the page of an account)
+void ShojiListControl::_OpenSelected()
+{
+    ShojiListItem* item = dynamic_cast<ShojiListItem*>(fList->ItemAt(fList->CurrentSelection()));
+    if (item == NULL || !fExternal.IsValid())
+        return;
+    BMessage open(kExternalOpen);
+    open.AddString("list", Name());
+    open.AddMessage("data", &item->Data());
+    fExternal.SendMessage(&open);
 }
 
 ShojiListControl::~ShojiListControl()
@@ -254,6 +443,7 @@ void ShojiListControl::AttachedToWindow()
     fList->SetTarget(this);
     static_cast<ShojiValueList*>(fList)->SetControl(BMessenger(this));
     fEditor->SetTarget(BMessenger(this));
+    _UpdateWeight();
 }
 
 bool ShojiListControl::IsConnected() const
@@ -311,6 +501,7 @@ BString ShojiListControl::ListText() const
 void ShojiListControl::_Changed()
 {
     fEdited = true;
+    _UpdateWeight();
     InvokeNotify(fModificationMessage, B_CONTROL_MODIFIED);
     Invoke();
 }
@@ -364,6 +555,23 @@ void ShojiListControl::_EndEdit(bool keep)
     if (item == NULL)
         return;
 
+    // an external list: what was typed goes to the target, which shows it when it is made (an account is made by Robin)
+    if (fExternal.IsValid()) {
+        if (isNew)
+            delete fList->RemoveItem(index);
+        if (isNew && keep && !text.IsEmpty()) {
+            BMessage add(kExternalAdd);
+            add.AddString("list", Name());
+            add.AddString("text", text);
+            add.AddString("hint", fAddHint);
+            fExternal.SendMessage(&add);
+        }
+        fAddHint = "";
+        fList->MakeFocus(true);
+        _SizeForValues();
+        return;
+    }
+
     bool changed = false;
     if (keep && !text.IsEmpty()) {
         if (isNew || text != item->Text()) {
@@ -403,6 +611,17 @@ void ShojiListControl::_DeleteSelected()
     int32 selected = fList->CurrentSelection();
     if (selected < 0)
         return;
+    if (fExternal.IsValid()) {
+        // (the target removes it, and sets the entries again)
+        ShojiListItem* item = dynamic_cast<ShojiListItem*>(fList->ItemAt(selected));
+        if (item != NULL) {
+            BMessage remove(kExternalDelete);
+            remove.AddString("list", Name());
+            remove.AddMessage("data", &item->Data());
+            fExternal.SendMessage(&remove);
+        }
+        return;
+    }
     delete fList->RemoveItem(selected);
     if (fList->CountItems() > 0)
         fList->Select(std::min(selected, fList->CountItems() - 1));
@@ -413,10 +632,14 @@ void ShojiListControl::MessageReceived(BMessage* message)
 {
     switch (message->what) {
         case kEditValue:
-            // (Enter on a value, and the double click that the list invokes)
-            _BeginEdit(fList->CurrentSelection(), false);
+            // (Enter on a value, and the double click that the list invokes; a value of an external list is opened)
+            if (fExternal.IsValid())
+                _OpenSelected();
+            else
+                _BeginEdit(fList->CurrentSelection(), false);
             break;
         case kAddValue:
+            fAddHint = message->GetString("hint", "");
             _AddValue();
             break;
         case kDeleteValue:

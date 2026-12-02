@@ -32,17 +32,19 @@
 #include <Path.h>
 #include <TextControl.h>
 #include <TranslationUtils.h>
+#include <Url.h>
 #include <Volume.h>
 #include <unistd.h>
 
 #include <sen/SenAttributes.h>
+#include <sen/SenOntoPeople.h>
 #include <sen/SenStripeDialog.h>
 
 #include <string.h>
 
 #include "ShojiApp.h"
-#include "ShojiAccountsView.h"
-#include "ShojiAddAccountWindow.h"
+#include "ShojiAccounts.h"
+#include "../templates/FormColumns.h"
 #include "ShojiFormScroller.h"
 #include "ShojiLinkLabel.h"
 #include <sen/SenAttrValues.h>
@@ -68,7 +70,6 @@ static const ssize_t kMaxThumbnailSize = 4 * 1024 * 1024;
 static const float kPictureHeight = 128;
 static const uint32 kMsgRevert = 'SHrv';
 static const uint32 kMsgExternalChoice = 'SHxc';
-static const uint32 kMsgAddAccount = 'SHaa';
 static const char* const kRobinSignature = "application/x-vnd.sen-plugin.sen-labs.person-enricher";
 
 ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
@@ -84,7 +85,8 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     fPanel(NULL),
     fScroller(NULL),
     fPictureHeight(0),
-    fStripe(NULL)
+    fStripe(NULL),
+    fNameSync(false)
 {
 	// as the About windows of SEN: the picture on a dark stripe on the left, the entity on the light panel
 	BGroupLayout* outer = new BGroupLayout(B_VERTICAL, 0);
@@ -147,6 +149,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
 
     fEntityView->Populate(fAttrs, &fValues);
     RefreshAccounts();
+    ShowTypeHelp();
 
     BGroupView* panel = new BGroupView(B_VERTICAL, 0);
     panel->SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
@@ -177,8 +180,13 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     root->AddView(fScroller);
     root->AddView(fScroller->ScrollBar());
     fPanel = panel;
+    // (the columns measured again in the window: the fields have their final width only there)
+    FormColumns::Balance(entity);
     ConnectControls();
     ApplyReadOnly();
+    // a full name of two words with no first and last name: they are filled in (a change like one that is typed, stored with the others or taken back with Revert)
+    RememberNames();
+    PrefillNames();
 
     // the window is as high as its form needs, not a fixed height: for the picture, and for the form to be centred on the line of the picture
     // (a third of the height) with its margin above and the button below
@@ -323,7 +331,15 @@ void ShojiWindow::MessageReceived(BMessage* message)
 
             if (message->what == SHOJI_MSG_ATTR_COMMIT) {
                 Commit(name);
+                // the name fields that followed the one that was typed are stored with it
+                fAutoNamed.erase(name);
+                std::set<std::string> followed;
+                followed.swap(fAutoNamed);
+                for (const std::string& other : followed)
+                    Commit(other.c_str());
+                RememberNames();
             } else {
+                NameEdited(name);
                 // typing back to the stored value is no change
                 if (HasChanged(name))
                     fDirty.insert(name);
@@ -399,18 +415,28 @@ void ShojiWindow::MessageReceived(BMessage* message)
                     RefreshPicture();
                 if (!fPendingPlace.IsEmpty() && shoji::IsRelationAttribute(name) && shoji::OpenLinkedPlace(fRef, fPendingPlace.String()))
                     fPendingPlace = "";
-                if (ShojiAccountsView::IsAccountsAttribute(name))
+                if (shoji::IsAccountsAttribute(name))
                     RefreshAccounts();
                 ExternalChange(name);
             }
             break;
         }
-        case kMsgAddAccount:
-            (new ShojiAddAccountWindow(this, BMessenger(this)))->Show();
+        case ShojiListControl::kExternalAdd:
+            // an account typed in the list of accounts (the hint: the service that the menu item named)
+            AddAccount(message->GetString("text", ""), message->GetString("hint", ""));
             break;
-        case kMsgAccountEntered:
-            AddAccount(message->GetString("account", ""), message->GetString("service", ""));
+        case ShojiListControl::kExternalOpen:
+        case ShojiListControl::kExternalDelete:
+        {
+            BMessage data;
+            if (message->FindMessage("data", &data) != B_OK)
+                break;
+            if (message->what == ShojiListControl::kExternalOpen)
+                OpenAccount(data);
+            else
+                RemoveAccount(data);
             break;
+        }
         case kMsgExternalChoice:
         {
             // which: 0 keeps the change in the field, 1 takes the value of the file
@@ -805,6 +831,7 @@ status_t ShojiWindow::Commit(const char* name)
 void ShojiWindow::Revert()
 {
     fDirty.clear();
+    fAutoNamed.clear();
 
     BNode node(&fRef);
     status_t result = node.InitCheck();
@@ -831,6 +858,7 @@ void ShojiWindow::Revert()
                 fValues.AddString(attr.name.String(), text);
         }
     }
+    RememberNames();
     UpdateTitle();
     UpdateRevertButton();
 }
@@ -849,21 +877,195 @@ void ShojiWindow::AddAccount(const char* account, const char* service)
         ShowUserError("Add account", "Robin, which adds the account, could not be started. Install the package sen_plugin_person_enricher.", result);
 }
 
-// The accounts that the person holds (a row of the form of a person): read from the relations of the file.
+// The accounts that the person holds (the first list of the column of lists of a person): read from the relations of the file. The template has a text field named "accounts"
+// in its place, which is replaced by the list the first time.
 void ShojiWindow::RefreshAccounts()
 {
     if (fEntityView == NULL || fEntityView->GetView() == NULL)
         return;
-    // (the button of the row asks for an account)
-    if (BButton* add = dynamic_cast<BButton*>(fEntityView->GetView()->FindView("add-account"))) {
-        add->SetMessage(new BMessage(kMsgAddAccount));
-        add->SetTarget(this);
-        add->SetEnabled(fWritable);
+    BView* view = fEntityView->GetView()->FindView("accounts");
+    ShojiListControl* list = dynamic_cast<ShojiListControl*>(view);
+    if (list == NULL) {
+        BTextControl* placeholder = dynamic_cast<BTextControl*>(view);
+        BView* parent = placeholder != NULL ? placeholder->Parent() : NULL;
+        BLayout* layout = parent != NULL ? parent->GetLayout() : NULL;
+        const int32 index = layout != NULL ? layout->IndexOfView(placeholder) : -1;
+        if (index < 0 || !layout->RemoveView(placeholder))
+            return;
+        list = new ShojiListControl("accounts", ';');
+        list->SetExternalTarget(BMessenger(this));
+        list->AddChoice(B_TRANSLATE("Add GitHub account" B_UTF8_ELLIPSIS), "github");
+        list->AddChoice(B_TRANSLATE("Add X account" B_UTF8_ELLIPSIS), "x");
+        list->AddChoice(B_TRANSLATE("Add Bluesky account" B_UTF8_ELLIPSIS), "bluesky");
+        layout->AddView(index, list);
+        delete placeholder;
+        list->SetFillsHeight(FormColumns::InListColumn(list));
+        // the help: what an account is (the type of the relation says it), and what can be typed
+        BString help;
+        BMimeType relation(sen::onto::people::mime::kHoldsAccount);
+        char description[B_MIME_TYPE_LENGTH];
+        if (relation.GetLongDescription(description) == B_OK && description[0] != '\0') {
+            help << description;
+            help.Capitalize();
+            help << "\n\n";
+        }
+        help << B_TRANSLATE("Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile. "
+            "A name alone (a GitHub, X or Bluesky name) is added with the item of the context menu.\n"
+            "Double-click an account to open its page; Delete removes it from the person (its file stays).");
+        shoji::SetFieldHelp(list, help.String());
+        BString labelName("accounts:label");
+        shoji::SetFieldHelp(fEntityView->GetView()->FindView(labelName.String()), help.String());
+        FormColumns::Balance(fEntityView->GetView());
     }
-    if (ShojiAccountsView* accounts = dynamic_cast<ShojiAccountsView*>(fEntityView->GetView()->FindView("accounts")))
-        accounts->SetPerson(fRef);
+    list->SetEnabled(fWritable);
+
+    font_height height;
+    be_plain_font->GetHeight(&height);
+    const float iconSize = std::max(16.0f, floorf(height.ascent + height.descent));
+    std::vector<shoji::AccountEntry> accounts;
+    shoji::ReadAccounts(fRef, iconSize, &accounts);
+    std::vector<ShojiListControl::Entry> entries;
+    for (shoji::AccountEntry& account : accounts) {
+        ShojiListControl::Entry entry;
+        entry.text = account.name;
+        entry.icon = account.icon;
+        entry.tip = shoji::ServiceLabel(account.service.String());
+        if (!account.profile.IsEmpty())
+            entry.tip << "\n" << account.profile;
+        entry.data.AddString("id", account.id);
+        entry.data.AddRef("ref", &account.file);
+        entry.data.AddString("profile", account.profile);
+        entries.push_back(entry);
+    }
+    list->SetEntries(entries);
     if (fScroller != NULL)
         fScroller->Update();
+}
+
+// The page of the account in the browser, or the Account file if it has none.
+void ShojiWindow::OpenAccount(const BMessage& data)
+{
+    BString profile = data.GetString("profile", "");
+    BUrl url(profile.String(), true);
+    if (!profile.IsEmpty() && url.IsValid() && url.OpenWithPreferredApplication() == B_OK)
+        return;
+    entry_ref ref;
+    if (data.FindRef("ref", &ref) != B_OK)
+        return;
+    BMessage open(B_REFS_RECEIVED);
+    open.AddRef("refs", &ref);
+    be_app_messenger.SendMessage(&open);
+}
+
+// The person does not hold the account any more: the relation goes (the list follows when the attribute changes), the Account file stays beside the person.
+void ShojiWindow::RemoveAccount(const BMessage& data)
+{
+    if (!fWritable)
+        return;
+    status_t result = shoji::RemoveAccount(fRef, data.GetString("id", ""));
+    if (result != B_OK)
+        ShowUserError("Remove account", "The account could not be removed from the person.", result);
+}
+
+static const char* const kFullName = "foaf:name";
+static const char* const kFirstName = "foaf:givenName";
+static const char* const kLastName = "foaf:familyName";
+
+static BString TextOf(BView* view)
+{
+    BTextControl* field = dynamic_cast<BTextControl*>(view);
+    return field != NULL ? BString(field->Text()) : BString();
+}
+
+// the form has the full name and the first and last name, as text fields that can be edited
+bool ShojiWindow::HasNameFields()
+{
+    for (const char* name : { kFullName, kFirstName, kLastName }) {
+        BTextControl* field = dynamic_cast<BTextControl*>(FindControl(name));
+        const ShojiAttribute* attr = FindAttribute(name);
+        if (field == NULL || attr == NULL || !attr->editable || !fWritable)
+            return false;
+    }
+    return true;
+}
+
+void ShojiWindow::RememberNames()
+{
+    if (!HasNameFields())
+        return;
+    fNameLink.Remember(TextOf(FindControl(kFullName)).String(), TextOf(FindControl(kFirstName)).String(), TextOf(FindControl(kLastName)).String());
+}
+
+// a name field that follows another one: it shows the text, it is changed (not stored yet), and it is stored when the one that was typed is
+void ShojiWindow::SetNameField(const char* name, const char* text)
+{
+    BTextControl* field = dynamic_cast<BTextControl*>(FindControl(name));
+    if (field == NULL || strcmp(field->Text(), text) == 0)
+        return;
+    fNameSync = true;
+    field->SetText(text);
+    fNameSync = false;
+    if (HasChanged(name)) {
+        fDirty.insert(name);
+        fAutoNamed.insert(name);
+    } else {
+        fDirty.erase(name);
+        fAutoNamed.erase(name);
+    }
+    UpdateTitle();
+    UpdateRevertButton();
+}
+
+void ShojiWindow::NameEdited(const char* name)
+{
+    if (fNameSync || !HasNameFields())
+        return;
+    const bool full = strcmp(name, kFullName) == 0;
+    if (!full && strcmp(name, kFirstName) != 0 && strcmp(name, kLastName) != 0)
+        return;
+    const BString fullText = TextOf(FindControl(kFullName));
+    const BString first = TextOf(FindControl(kFirstName));
+    const BString last = TextOf(FindControl(kLastName));
+    if (full) {
+        BString newFirst, newLast;
+        if (fNameLink.FullChanged(fullText.String(), &newFirst, &newLast)) {
+            SetNameField(kFirstName, newFirst.String());
+            SetNameField(kLastName, newLast.String());
+        }
+    } else {
+        BString newFull;
+        if (fNameLink.PartChanged(first.String(), last.String(), &newFull))
+            SetNameField(kFullName, newFull.String());
+    }
+}
+
+void ShojiWindow::PrefillNames()
+{
+    if (!HasNameFields())
+        return;
+    BString first, last;
+    if (!shoji::NameLink::Prefill(TextOf(FindControl(kFullName)).String(), TextOf(FindControl(kFirstName)).String(), TextOf(FindControl(kLastName)).String(), &first, &last))
+        return;
+    SetNameField(kFirstName, first.String());
+    SetNameField(kLastName, last.String());
+    RememberNames();
+}
+
+void ShojiWindow::ShowTypeHelp()
+{
+    BView* field = FindControl("META:TYPE");
+    if (field == NULL)
+        return;
+    BMimeType type(fMimeType.String());
+    char description[B_MIME_TYPE_LENGTH];
+    char name[B_MIME_TYPE_LENGTH];
+    if (type.GetLongDescription(description) != B_OK || description[0] == '\0')
+        return;
+    BString help;
+    if (type.GetShortDescription(name) == B_OK && name[0] != '\0')
+        help << name << ": ";
+    help << description;
+    shoji::SetFieldHelp(field, help.String());
 }
 
 // An attribute was changed, by this window or by someone else. Our own writes find the file as we know it and are ignored.
@@ -940,7 +1142,10 @@ void ShojiWindow::AdoptFileValue(const char* name)
     }
 
     fDirty.erase(name);
+    fAutoNamed.erase(name);
     shoji::SetControlValue(FindControl(name), text.String());
+    // (a name that others changed is where the name fields start from)
+    RememberNames();
     UpdateTitle();
     UpdateRevertButton();
 }
