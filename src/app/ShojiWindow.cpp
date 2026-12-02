@@ -72,6 +72,17 @@ static const uint32 kMsgRevert = 'SHrv';
 static const uint32 kMsgExternalChoice = 'SHxc';
 static const char* const kRobinSignature = "application/x-vnd.sen-plugin.sen-labs.person-enricher";
 
+// the link labels of the form are told the file (a link to an organization looks for it from there)
+static void SetLinkFile(BView* view, const entry_ref& file)
+{
+    if (view == NULL)
+        return;
+    if (ShojiLinkLabel* link = dynamic_cast<ShojiLinkLabel*>(view))
+        link->SetFile(file);
+    for (int32 i = 0; i < view->CountChildren(); i++)
+        SetLinkFile(view->ChildAt(i), file);
+}
+
 ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     BRect(BPoint(320.0, 128.0), BSize(580.0, 576.0)),
     B_TRANSLATE("Shoji Entity Viewer"),
@@ -148,6 +159,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     }
 
     fEntityView->Populate(fAttrs, &fValues);
+    SetLinkFile(fEntityView->GetView(), fRef);
     RefreshAccounts();
     ShowTypeHelp();
 
