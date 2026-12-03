@@ -7,10 +7,11 @@
 #include <String.h>
 
 /**
- * The full name of a person and its first and last name (foaf:name, foaf:givenName, foaf:familyName) kept in step while they are typed, as far as that is sure:
+ * The full name of a person and its first and last name (foaf:name, foaf:givenName, foaf:familyName) kept in step as they are edited, as far as that is sure:
  *
  *   - a full name that is the first and the last name with a space between them (or that is empty) follows them when they are typed
- *   - first and last names that are empty, or that the full name was made of, follow the full name when it is two words (letters, digits and dashes)
+ *   - first and last names that are empty, or that the full name was made of, follow the full name when it is two words (letters, digits and dashes); the window
+ *     asks only when the full name is entered, not while it is typed (on the way to "Gregor B. Rosenauer" it is "Gregor BRosenauer", two words as well)
  *   - a full name of another form (a title, a suffix, three words, a comma) is the user's: nothing is guessed from it, and it is not changed
  *
  * Names are not the same everywhere (the family name first, several family names, one name only): Haiku's Locale Kit says nothing about the order of names, and the

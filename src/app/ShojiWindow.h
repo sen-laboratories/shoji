@@ -79,10 +79,10 @@ class ShojiWindow : public BWindow
         void                OpenAccount(const BMessage& data);
         void                RemoveAccount(const BMessage& data);
 
-        // the full name and the first and last name follow each other while they are typed, as far as that is sure (see ShojiNames.h)
+        // the full name follows the first and last name while they are typed, they follow it when it is entered, as far as that is sure (see ShojiNames.h)
         bool                HasNameFields();
         void                RememberNames();
-        void                NameEdited(const char* name);
+        void                NameEdited(const char* name, bool entered);
         void                SetNameField(const char* name, const char* text);
         void                PrefillNames();
         // the type of the file, what it is (its long description), as the help of the Semantic Type field

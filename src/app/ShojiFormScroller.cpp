@@ -4,7 +4,11 @@
  */
 #include "ShojiFormScroller.h"
 
+#include <ControlLook.h>
+#include <GroupLayout.h>
+#include <GroupView.h>
 #include <ScrollBar.h>
+#include <SpaceLayoutItem.h>
 
 #include <algorithm>
 #include <math.h>
@@ -18,12 +22,23 @@ ShojiFormScroller::ShojiFormScroller(BView* content)
     BView("form scroller", B_FRAME_EVENTS | B_WILL_DRAW),
     fContent(content),
     fBar(NULL),
+    fBarColumn(NULL),
+    fBarShown(true),
     fMinHeight(kMinHeight),
     fMaxHeight(B_SIZE_UNLIMITED)
 {
     SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
     AddChild(fContent);
     fBar = new BScrollBar("form scroll", this, 0, 0, B_VERTICAL);
+    // (the bar as wide as the scroll bars of the system, and as high as the window less its resize corner: the corner is as high as a horizontal scroll bar)
+    const float barWidth = be_control_look->GetScrollBarWidth(B_VERTICAL);
+    fBar->SetExplicitMinSize(BSize(barWidth, B_SIZE_UNSET));
+    fBar->SetExplicitMaxSize(BSize(barWidth, B_SIZE_UNLIMITED));
+    BGroupView* column = new BGroupView("form scroll column", B_VERTICAL, 0);
+    column->SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+    column->GroupLayout()->AddView(fBar);
+    column->GroupLayout()->AddItem(BSpaceLayoutItem::CreateVerticalStrut(be_control_look->GetScrollBarWidth(B_HORIZONTAL)));
+    fBarColumn = column;
 }
 
 
@@ -62,12 +77,15 @@ ShojiFormScroller::Update()
         ScrollTo(0, 0);
     else if (fBar->Value() > range)
         fBar->SetValue(range);
-    // (without a range there is nothing to scroll: the bar is not in the way)
-    if (fBar->IsHidden() != (range <= 0)) {
-        if (range <= 0)
-            fBar->Hide();
+    // (without a range there is nothing to scroll: the bar is not in the way. Its own state is kept: IsHidden() is also true while the window is not shown yet,
+    //  when this runs first)
+    const bool show = range > 0;
+    if (fBarShown != show) {
+        fBarShown = show;
+        if (show)
+            fBarColumn->Show();
         else
-            fBar->Show();
+            fBarColumn->Hide();
     }
 }
 

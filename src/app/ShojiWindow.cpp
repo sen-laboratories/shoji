@@ -70,6 +70,10 @@ static const ssize_t kMaxThumbnailSize = 4 * 1024 * 1024;
 static const float kPictureHeight = 128;
 static const uint32 kMsgRevert = 'SHrv';
 static const uint32 kMsgExternalChoice = 'SHxc';
+// the names of a person (they follow each other, see NameEdited)
+static const char* const kFullName = "foaf:name";
+static const char* const kFirstName = "foaf:givenName";
+static const char* const kLastName = "foaf:familyName";
 static const char* const kRobinSignature = "application/x-vnd.sen-plugin.sen-labs.person-enricher";
 
 // the link labels of the form are told the file (a link to an organization looks for it from there)
@@ -190,7 +194,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     // (the form scrolls if the window is lower than it needs: it can be made as low as one likes)
     fScroller = new ShojiFormScroller(panel);
     root->AddView(fScroller);
-    root->AddView(fScroller->ScrollBar());
+    root->AddView(fScroller->BarColumn());
     fPanel = panel;
     // (the columns measured again in the window: the fields have their final width only there)
     FormColumns::Balance(entity);
@@ -353,6 +357,10 @@ void ShojiWindow::MessageReceived(BMessage* message)
                 break;
 
             if (message->what == SHOJI_MSG_ATTR_COMMIT) {
+                // (the first and the last name follow the full name when it is entered, not while it is typed: "Gregor BRosenauer" on the way to
+                //  "Gregor B. Rosenauer" is two words too)
+                if (strcmp(name, kFullName) == 0)
+                    NameEdited(name, true);
                 Commit(name);
                 // the name fields that followed the one that was typed are stored with it
                 fAutoNamed.erase(name);
@@ -362,7 +370,7 @@ void ShojiWindow::MessageReceived(BMessage* message)
                     Commit(other.c_str());
                 RememberNames();
             } else {
-                NameEdited(name);
+                NameEdited(name, false);
                 // typing back to the stored value is no change
                 if (HasChanged(name))
                     fDirty.insert(name);
@@ -990,10 +998,6 @@ void ShojiWindow::RemoveAccount(const BMessage& data)
         ShowUserError("Remove account", "The account could not be removed from the person.", result);
 }
 
-static const char* const kFullName = "foaf:name";
-static const char* const kFirstName = "foaf:givenName";
-static const char* const kLastName = "foaf:familyName";
-
 static BString TextOf(BView* view)
 {
     BTextControl* field = dynamic_cast<BTextControl*>(view);
@@ -1039,12 +1043,15 @@ void ShojiWindow::SetNameField(const char* name, const char* text)
     UpdateRevertButton();
 }
 
-void ShojiWindow::NameEdited(const char* name)
+void ShojiWindow::NameEdited(const char* name, bool entered)
 {
     if (fNameSync || !HasNameFields())
         return;
     const bool full = strcmp(name, kFullName) == 0;
     if (!full && strcmp(name, kFirstName) != 0 && strcmp(name, kLastName) != 0)
+        return;
+    // (the parts follow the full name once it is entered; the full name follows the parts as they are typed, nothing is guessed there)
+    if (full && !entered)
         return;
     const BString fullText = TextOf(FindControl(kFullName));
     const BString first = TextOf(FindControl(kFirstName));

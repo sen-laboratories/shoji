@@ -101,6 +101,17 @@ int main()
 		CHECK(link.FullChanged("Ada Lovelace", &first, &last) && first == "Ada" && last == "Lovelace");
 	}
 
+	// a middle initial added to a full name made of the parts (the window asks when the full name is entered): three words, the parts stay
+	{
+		shoji::NameLink link;
+		link.Remember("Gregor Rosenauer", "Gregor", "Rosenauer");
+		CHECK(!link.FullChanged("Gregor B. Rosenauer", &first, &last));
+		// (what typing would have passed on the way, and why the window does not ask while the full name is typed)
+		shoji::NameLink typing;
+		typing.Remember("Gregor Rosenauer", "Gregor", "Rosenauer");
+		CHECK(typing.FullChanged("Gregor BRosenauer", &first, &last) && last == "BRosenauer");
+	}
+
 	printf("%d checks, %d failures\n", sChecks, sFailures);
 	return sFailures == 0 ? 0 : 1;
 }
