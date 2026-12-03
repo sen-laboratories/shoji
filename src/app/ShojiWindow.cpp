@@ -879,9 +879,16 @@ status_t ShojiWindow::Commit(const char* name)
     if (!followedEnd.IsEmpty())
         Commit("schema:endDate");
 
-    // the handle or the service of an account: the page of its profile and its icon follow them
-    if (strcmp(name, sen::onto::people::attr::kAccountName) == 0 || strcmp(name, sen::onto::people::attr::kAccountService) == 0)
+    // the handle or the service of an account: the page of its profile and its icon follow them (the service that was chosen is kept; a handle that was typed and does not look
+    // like one of that service is said, not changed)
+    if (strcmp(name, sen::onto::people::attr::kAccountName) == 0 || strcmp(name, sen::onto::people::attr::kAccountService) == 0) {
+        if (strcmp(name, sen::onto::people::attr::kAccountName) == 0 && fMimeType == sen::onto::people::mime::kAccount) {
+            BString service;
+            node.ReadAttrString(sen::onto::people::attr::kAccountService, &service);
+            WarnIfHandleDoesNotFit(current.String(), service.String());
+        }
         WireAccount();
+    }
 
     return B_OK;
 }
@@ -899,6 +906,18 @@ void ShojiWindow::WireAccount(const entry_ref& account)
     BMessage wire(B_REFS_RECEIVED);
     wire.AddRef("refs", &account);
     be_roster->Launch(kRobinSignature, &wire);
+}
+
+// A handle that does not look like one of the service of its account: the user is asked to check the service (both are kept as they are, the user may know better).
+void ShojiWindow::WarnIfHandleDoesNotFit(const char* handle, const char* service)
+{
+    if (shoji::HandleFitsService(handle, service))
+        return;
+    BString text(B_TRANSLATE("This does not look like a %service% handle, please verify the correct Service is selected."));
+    text.ReplaceAll("%service%", shoji::ServiceLabel(service));
+    BAlert* alert = new BAlert(B_TRANSLATE("Account"), text.String(), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+    alert->SetFlags(alert->Flags() | B_CLOSE_ON_ESCAPE);
+    alert->Go(NULL);
 }
 
 // The handle of an account of the person was changed in the list: the Account file gets it, Robin makes the page of the profile again (and the service, if the handle names its
@@ -919,6 +938,7 @@ void ShojiWindow::RenameAccount(const BMessage& data, const char* handle)
         RefreshAccounts();
         return;
     }
+    WarnIfHandleDoesNotFit(handle, data.GetString("service", ""));
     WireAccount(ref);
     // (the file of the account is not watched here: the list reads it again when Robin has had the time to write it)
     BMessageRunner::StartSending(BMessenger(this), new BMessage(kMsgRefreshAccounts), 1500000, 1);
@@ -1027,6 +1047,7 @@ void ShojiWindow::RefreshAccounts()
         entry.data.AddString("id", account.id);
         entry.data.AddRef("ref", &account.file);
         entry.data.AddString("profile", account.profile);
+        entry.data.AddString("service", account.service);
         entries.push_back(entry);
     }
     list->SetEntries(entries);

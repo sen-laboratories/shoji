@@ -374,6 +374,8 @@ private:
  */
 class InspectorList : public BOutlineListView {
 public:
+    static const uint32 kEditShortcut = 'SHek';
+
     InspectorList()
         :
         BOutlineListView("inspector rows", B_SINGLE_SELECTION_LIST),
@@ -454,15 +456,36 @@ public:
         }
     }
 
+    // (Command-E: the window eats every key with Command that is no shortcut of it, so the list adds one, delivered to the view in focus)
+    virtual void AttachedToWindow()
+    {
+        BOutlineListView::AttachedToWindow();
+        Window()->AddShortcut('E', B_COMMAND_KEY, new BMessage(kEditShortcut), NULL);
+    }
+
+    virtual void MessageReceived(BMessage* message)
+    {
+        if (message->what == kEditShortcut) {
+            if (fOwner.IsValid() && CurrentSelection() >= 0)
+                fOwner.SendMessage(ShojiMessageInspector::kEdit);
+            return;
+        }
+        BOutlineListView::MessageReceived(message);
+    }
+
     virtual void KeyDown(const char* bytes, int32 numBytes)
     {
         CancelPendingEdit();
-        // (Command-E edits, as Edit name in Tracker)
-        if (numBytes == 1 && (bytes[0] == 'e' || bytes[0] == 'E') && (modifiers() & B_COMMAND_KEY) != 0 && fOwner.IsValid() && CurrentSelection() >= 0) {
+        // (Command-E edits, as Edit name in Tracker, and Control-E, the alternate shortcut: Control-E is the byte 0x05, the key that was pressed is in raw_char)
+        BMessage* event = Window() != NULL ? Window()->CurrentMessage() : NULL;
+        const int32 mods = event != NULL ? event->GetInt32("modifiers", modifiers()) : modifiers();
+        const int32 raw = event != NULL ? event->GetInt32("raw_char", 0) : 0;
+        const bool shortcut = (mods & (B_COMMAND_KEY | B_CONTROL_KEY)) != 0;
+        if (numBytes == 1 && shortcut && (raw == 'e' || raw == 'E' || bytes[0] == 'e' || bytes[0] == 'E') && fOwner.IsValid() && CurrentSelection() >= 0) {
             fOwner.SendMessage(ShojiMessageInspector::kEdit);
             return;
         }
-        if (numBytes == 1 && fOwner.IsValid() && CurrentSelection() >= 0 && (modifiers() & B_COMMAND_KEY) == 0) {
+        if (numBytes == 1 && fOwner.IsValid() && CurrentSelection() >= 0 && !shortcut) {
             switch (bytes[0]) {
                 case B_ENTER:
                 case B_SPACE:

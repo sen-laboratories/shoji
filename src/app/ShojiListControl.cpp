@@ -174,6 +174,7 @@ private:
  */
 class ShojiValueList : public BListView {
 public:
+    static const uint32 kEditShortcut = 'SHek';
     ShojiValueList()
         :
         BListView("values", B_SINGLE_SELECTION_LIST),
@@ -266,16 +267,38 @@ public:
         }
     }
 
+    // (Command-E: the window eats every key with Command that is no shortcut of it, so the list adds one, delivered to the view in focus: the list, when it has the focus)
+    virtual void AttachedToWindow()
+    {
+        BListView::AttachedToWindow();
+        Window()->AddShortcut('E', B_COMMAND_KEY, new BMessage(kEditShortcut), NULL);
+    }
+
+    virtual void MessageReceived(BMessage* message)
+    {
+        if (message->what == kEditShortcut) {
+            if (fEditable && CurrentSelection() >= 0)
+                fControl.SendMessage(ShojiListControl::kEditValue);
+            return;
+        }
+        BListView::MessageReceived(message);
+    }
+
     virtual void KeyDown(const char* bytes, int32 numBytes)
     {
         CancelPendingEdit();
-        // (Command-E edits, as Edit name in Tracker; Space edits, too)
-        const bool command = (modifiers() & B_COMMAND_KEY) != 0;
-        if (fEditable && numBytes == 1 && CurrentSelection() >= 0 && ((command && (bytes[0] == 'e' || bytes[0] == 'E')) || (!command && bytes[0] == B_SPACE))) {
+        // (Command-E edits, as Edit name in Tracker, and Control-E, the alternate shortcut; Space edits, too. Control-E is the byte 0x05, which is also Insert: the key
+        // that was pressed (raw_char) and the modifiers of the event tell them apart)
+        BMessage* event = Window() != NULL ? Window()->CurrentMessage() : NULL;
+        const int32 mods = event != NULL ? event->GetInt32("modifiers", modifiers()) : modifiers();
+        const int32 raw = event != NULL ? event->GetInt32("raw_char", 0) : 0;
+        const bool shortcut = (mods & (B_COMMAND_KEY | B_CONTROL_KEY)) != 0;
+        const bool keyE = raw == 'e' || raw == 'E' || bytes[0] == 'e' || bytes[0] == 'E';
+        if (fEditable && numBytes == 1 && CurrentSelection() >= 0 && ((shortcut && keyE) || (!shortcut && bytes[0] == B_SPACE))) {
             fControl.SendMessage(ShojiListControl::kEditValue);
             return;
         }
-        if (fEditable && numBytes == 1 && !command) {
+        if (fEditable && numBytes == 1 && !shortcut) {
             switch (bytes[0]) {
                 case B_DELETE:
                 case B_BACKSPACE:

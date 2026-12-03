@@ -227,6 +227,45 @@ int main(int argc, char** argv)
         CHECK(window->list->ListText() == "one,two");
     }
 
+    // keys, as the window hands them to the list (the event with its modifiers and the key that was pressed): Control-E (the byte 0x05, which Insert sends, too) and
+    // Command-E edit the selected value, as Space does; Insert adds one
+    {
+        auto press = [window](char byte, int32 raw, int32 mods) {
+            BMessage key(B_KEY_DOWN);
+            const char bytes[2] = { byte, 0 };
+            key.AddString("bytes", bytes);
+            key.AddInt8("byte", byte);
+            key.AddInt32("raw_char", raw);
+            key.AddInt32("modifiers", mods);
+            key.AddInt32("key", 0);
+            key.AddInt64("when", system_time());
+            window->PostMessage(&key, (BHandler*)NULL);	// (to the preferred handler: the window hands it to the focus view, as a real key)
+            window->Settle();
+            window->Settle();
+        };
+        window->list->SetListText("one,two");
+        window->Values()->MakeFocus(true);
+        window->Values()->Select(1);
+        press(0x05, 'e', B_CONTROL_KEY);
+        CHECK(window->Values()->CountItems() == 2 && !window->Editor()->IsHidden() && strcmp(window->Editor()->Text(), "two") == 0);
+        window->Type("", false);
+        window->Values()->MakeFocus(true);
+        window->Values()->Select(0);
+        press('e', 'e', B_COMMAND_KEY);
+        CHECK(!window->Editor()->IsHidden() && strcmp(window->Editor()->Text(), "one") == 0);
+        window->Type("", false);
+        window->Values()->MakeFocus(true);
+        window->Values()->Select(1);
+        press(B_SPACE, B_SPACE, 0);
+        CHECK(!window->Editor()->IsHidden() && strcmp(window->Editor()->Text(), "two") == 0);
+        window->Type("", false);
+        window->Values()->MakeFocus(true);
+        press(B_INSERT, B_INSERT, 0);
+        CHECK(window->Values()->CountItems() == 3 && !window->Editor()->IsHidden() && window->Editor()->TextLength() == 0);
+        window->Type("", false);
+        CHECK(window->Values()->CountItems() == 2 && window->list->ListText() == "one,two");
+    }
+
     window->Quit();
     printf("%d checks, %d failed\n", sChecks, sFailures);
     return sFailures == 0 ? 0 : 1;

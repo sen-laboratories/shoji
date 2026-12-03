@@ -78,6 +78,7 @@ class ShojiWindow : public BWindow
         void                AddAccount(const char* account, const char* service);
         void                WireAccount();
         void                WireAccount(const entry_ref& account);
+        void                WarnIfHandleDoesNotFit(const char* handle, const char* service);
         void                RenameAccount(const BMessage& data, const char* handle);
         void                OpenAccount(const BMessage& data);
         void                RemoveAccount(const BMessage& data);

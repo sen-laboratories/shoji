@@ -39,6 +39,13 @@ void        ReadAccounts(const entry_ref& person, float iconSize, std::vector<Ac
 /** the name of a service for people: Bluesky, GitHub, X, Matrix, else the host of its home page */
 BString     ServiceLabel(const char* serviceHomepage);
 
+/**
+ * Whether @p handle looks like an account name of the service with the home page @p serviceHomepage: a login of GitHub (letters, digits, single hyphens, at most 39) or X (letters,
+ * digits, underscores, at most 15), a domain on Bluesky, a Matrix ID on Matrix, a name or `@name@server` on a server of the Fediverse; the address of a profile fits if its host is the
+ * service's. True when there is nothing to check (no handle, no service, a service that is not known). Only a warning is given on that: the service that the user chose is kept.
+ */
+bool        HandleFitsService(const char* handle, const char* serviceHomepage);
+
 /** removes the relation of the person to the account (the Account file stays) */
 status_t    RemoveAccount(const entry_ref& person, const char* accountId);
 

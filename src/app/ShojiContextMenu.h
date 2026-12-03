@@ -45,7 +45,11 @@ public:
             return;
         }
         fShown = true;
-        Go(screenWhere, true, true, true);
+        // (one pixel away from the pointer, so that no item is under it when the menu appears: the first item, New, would open its submenu at once; and the button that
+        // is let go near where it was pressed keeps the menu open (the click-to-open rectangle): without it BPopUpMenu ends its first tracking at the release and starts a
+        // second one for a click, which closes and opens the submenu under the pointer again, the submenu flickers)
+        const BRect clickToOpen(screenWhere.x - 4, screenWhere.y - 4, screenWhere.x + 4, screenWhere.y + 4);
+        Go(screenWhere + BPoint(1, 1), true, true, clickToOpen, true);
     }
 
 private:
