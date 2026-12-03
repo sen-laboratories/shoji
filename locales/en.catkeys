@@ -1,4 +1,4 @@
-1	English	application/x-vnd.sen-labs.shoji	3591425189
+1	English	application/x-vnd.sen-labs.shoji	4176964606
 File	ShojiMessageWindow		File
 The value is not valid for this attribute, the previous one has been restored.	ShojiWindow		The value is not valid for this attribute, the previous one has been restored.
 About Shoji	ShojiWindow		About Shoji
@@ -58,7 +58,6 @@ E-Mail	ContactView		E-Mail
 Repeats	EventView		Repeats
 years	ShojiWindow		years
 E-Mail	InstitutionView		E-Mail
-Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile (x.com/alice). A name alone (on GitHub, X or Bluesky) is added with New in the context menu.\nDouble-click an account to open its page, click the selected one again to change its handle; Delete removes it from the person (its file stays).	ShojiWindow		Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile (x.com/alice). A name alone (on GitHub, X or Bluesky) is added with New in the context menu.\nDouble-click an account to open its page, click the selected one again to change its handle; Delete removes it from the person (its file stays).
 Settings…	ShojiWindow		Settings…
 Name	ContactView		Name
 OK	ShojiLinkLabel		OK
@@ -72,6 +71,7 @@ Same as	PlaceView		Same as
 Title	EventView		Title
 Quit	ShojiWindow		Quit
 This is not an e-mail address.	ShojiLinkLabel		This is not an e-mail address.
+Where the event takes place; click the label to find the place.	EventView		Where the event takes place; click the label to find the place.
 Language	BookView		Language
 Revert	ShojiMessageWindow		Revert
 OK	ShojiSettingsWindow		OK
@@ -118,11 +118,10 @@ This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097
 Semantic Type	AccountView		Semantic Type
 The FileTypes preferences could not be started.	ShojiLinkLabel		The FileTypes preferences could not be started.
 Title	BookView		Title
-Where the event takes place. Click the label to look the place up and relate the event to it.	EventView		Where the event takes place. Click the label to look the place up and relate the event to it.
 Country	ContactView		Country
-Authors	BookView		Authors
 (removed)	ShojiWindow		(removed)
 Handle or address…	ShojiWindow		Handle or address…
+Authors	BookView		Authors
 Event Type	EventView		Event Type
 ORCID	PersonView		ORCID
 Phone	InstitutionView		Phone
@@ -161,6 +160,7 @@ New	ShojiListControl		New
 New…	ShojiListControl		New…
 City	PlaceView		City
 File	ShojiWindow		File
+The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…	ShojiWindow		The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…
 (read-only)	ShojiMessageWindow		(read-only)
 All file types with a template, too	ShojiSettingsWindow		All file types with a template, too
 Handle	AccountView		Handle
@@ -177,7 +177,6 @@ Repeat	ShojiWindow		Repeat
 Form	ShojiMessageWindow		Form
 Duration	EventView		Duration
 City	ContactView		City
-Click the selected value again to change it, double-click an address to open it, the empty part (or +) to add a value.\nDelete removes the selected value.	ShojiListControl		Click the selected value again to change it, double-click an address to open it, the empty part (or +) to add a value.\nDelete removes the selected value.
 Use the new value	ShojiWindow		Use the new value
 Elevation	PlaceView		Elevation
 URL	EventView		URL

@@ -24,6 +24,7 @@
 
 #include <sen/SenMapStyles.h>
 
+#include "../../../app/ShojiContextMenu.h"
 #include "../../../app/ShojiSettings.h"
 
 #include <algorithm>
@@ -372,12 +373,14 @@ void PlaceMapView::MouseDown(BPoint where)
         BView::MouseDown(where);
         return;
     }
+    if (shoji::ContextMenu::IsOpen())
+        return;
     // the styles of the map, the one in use marked; the first is the default of the settings of the spatial navigator (marked while no style was chosen here)
     shoji::Settings settings;
     settings.Load();
     const bool chosen = !settings.MapStyle().empty();
     const std::string pluginDefault = shoji::Settings::PluginMapStyle();
-    BPopUpMenu* menu = new BPopUpMenu("map style", false, false);
+    shoji::ContextMenu* menu = new shoji::ContextMenu("map style");
     {
         // ("Default: Humanitarian (warm, clear)": the label of a style has brackets itself)
         BString label("Default: ");
@@ -398,7 +401,7 @@ void PlaceMapView::MouseDown(BPoint where)
         item->SetTarget(this);
         menu->AddItem(item);
     }
-    menu->Go(ConvertToScreen(where), true, true, true);
+    menu->Open(ConvertToScreen(where));
 }
 
 

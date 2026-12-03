@@ -24,7 +24,7 @@ class ShojiValueEditor;
  *
  *   - a click selects a value; a double click opens it (CanOpen(): an address, the value of an external list), a double click on the empty part of the list adds one
  *   - a click on the value that is selected already, which no second click follows (a slow double click, as in the Finder), changes it, in the list
- *   - Enter on the selected value changes it (opens it in an external list), Delete (or Backspace) removes it, + (or Insert) adds one
+ *   - Space or Command-E (Edit name in Tracker) on the selected value changes it, Enter too (opens it in an external list), Delete (or Backspace) removes it, + (or Insert) adds one
  *   - the context menu (right click) has the same items in every list: *New…* (a submenu New with the kinds of an external list), *Open*, *Edit* and *Delete*; what does not apply is disabled
  *   - Enter or leaving the field keeps what was typed, Escape takes it back; a value that is made empty is removed
  *

@@ -396,7 +396,9 @@ ShojiLinkLabel::Draw(BRect)
     GetFont(&font);
     font.SetFace(active ? B_UNDERSCORE_FACE : B_REGULAR_FACE);
     SetFont(&font);
-    SetHighUIColor(active ? (fHover ? B_LINK_HOVER_COLOR : B_LINK_TEXT_COLOR) : B_PANEL_TEXT_COLOR);
+    // (the colour is looked up here: SetHighUIColor() lets the app_server look it up, and the app_server has no default for a link colour that the appearance settings
+    // never stored, only ui_color() has; the link was drawn black then, except right after the mouse moved over it)
+    SetHighColor(ui_color(active ? (fHover ? B_LINK_HOVER_COLOR : B_LINK_TEXT_COLOR) : B_PANEL_TEXT_COLOR));
 
     font_height height;
     font.GetHeight(&height);

@@ -433,10 +433,14 @@ void ShojiWindow::MessageReceived(BMessage* message)
             const char* name = NULL;
             BTextControl* field = message->FindString("attribute", &name) == B_OK ? dynamic_cast<BTextControl*>(FindControl(name)) : NULL;
             if (field != NULL) {
+                // (what is stored, not what is shown: the service of an account shows GitHub and stores https://github.com)
+                BString value;
+                if (!shoji::GetControlValue(field, &value))
+                    value = field->Text();
                 bool lookupStarted = false;
-                shoji::OpenLink(shoji::LinkKindOf(name, fMimeType.String()), field->Text(), fRef, &lookupStarted);
+                shoji::OpenLink(shoji::LinkKindOf(name, fMimeType.String()), value.String(), fRef, &lookupStarted);
                 // the place enricher works on its own: when the relation to the place appears in the file, the place is opened (the feedback that it was found and linked)
-                fPendingPlace = lookupStarted ? field->Text() : "";
+                fPendingPlace = lookupStarted ? value : BString();
             }
             break;
         }
@@ -446,8 +450,9 @@ void ShojiWindow::MessageReceived(BMessage* message)
             const char* name;
             if (message->FindInt32("opcode", &opcode) == B_OK && opcode == B_ATTR_CHANGED
                     && message->FindString("attr", &name) == B_OK) {
-                // the thumbnail that was written after the window was opened is the picture now
-                if (strcmp(name, kAttrThumbnail) == 0)
+                // the thumbnail that was written after the window was opened is the picture now, and so is a new icon (the logo of the service of an account, which Robin
+                // puts when the service is changed)
+                if (strcmp(name, kAttrThumbnail) == 0 || strcmp(name, "BEOS:ICON") == 0)
                     RefreshPicture();
                 if (!fPendingPlace.IsEmpty() && shoji::IsRelationAttribute(name) && shoji::OpenLinkedPlace(fRef, fPendingPlace.String()))
                     fPendingPlace = "";
@@ -997,17 +1002,8 @@ void ShojiWindow::RefreshAccounts()
         delete placeholder;
         list->SetFillsHeight(FormColumns::InListColumn(list));
         // the help: what an account is (the type of the relation says it), and what can be typed
-        BString help;
-        BMimeType relation(sen::onto::people::mime::kHoldsAccount);
-        char description[B_MIME_TYPE_LENGTH];
-        if (relation.GetLongDescription(description) == B_OK && description[0] != '\0') {
-            help << description;
-            help.Capitalize();
-            help << "\n\n";
-        }
-        help << B_TRANSLATE("Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile "
-            "(x.com/alice). A name alone (on GitHub, X or Bluesky) is added with New in the context menu.\n"
-            "Double-click an account to open its page, click the selected one again to change its handle; Delete removes it from the person (its file stays).");
+        // (one short sentence, as every field help: how a list is used is the same in every list)
+        BString help(B_TRANSLATE("The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…"));
         shoji::SetFieldHelp(list, help.String());
         BString labelName("accounts:label");
         shoji::SetFieldHelp(fEntityView->GetView()->FindView(labelName.String()), help.String());

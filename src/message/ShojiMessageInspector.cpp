@@ -33,6 +33,7 @@
 #include <sen/SenSettingsForm.h>
 
 #include "../app/ShojiAddress.h"
+#include "../app/ShojiContextMenu.h"
 #include <Catalog.h>
 
 #undef B_TRANSLATION_CONTEXT
@@ -456,20 +457,17 @@ public:
     virtual void KeyDown(const char* bytes, int32 numBytes)
     {
         CancelPendingEdit();
-        if (numBytes == 1 && fOwner.IsValid() && CurrentSelection() >= 0) {
+        // (Command-E edits, as Edit name in Tracker)
+        if (numBytes == 1 && (bytes[0] == 'e' || bytes[0] == 'E') && (modifiers() & B_COMMAND_KEY) != 0 && fOwner.IsValid() && CurrentSelection() >= 0) {
+            fOwner.SendMessage(ShojiMessageInspector::kEdit);
+            return;
+        }
+        if (numBytes == 1 && fOwner.IsValid() && CurrentSelection() >= 0 && (modifiers() & B_COMMAND_KEY) == 0) {
             switch (bytes[0]) {
                 case B_ENTER:
+                case B_SPACE:
                     fOwner.SendMessage(ShojiMessageInspector::kEdit);
                     return;
-                case B_SPACE:
-                {
-                    RowItem* item = dynamic_cast<RowItem*>(ItemAt(CurrentSelection()));
-                    if (item != NULL && item->GetRow().isBool) {
-                        fOwner.SendMessage(ShojiMessageInspector::kEdit);
-                        return;
-                    }
-                    break;
-                }
                 case B_DELETE:
                 case B_BACKSPACE:
                     if (fEditable)
@@ -487,7 +485,9 @@ private:
     {
         RowItem* item = dynamic_cast<RowItem*>(ItemAt(CurrentSelection()));
         const bool selected = item != NULL;
-        BPopUpMenu* menu = new BPopUpMenu("row", false, false);
+        if (shoji::ContextMenu::IsOpen())
+            return;
+        shoji::ContextMenu* menu = new shoji::ContextMenu("row");
         // (the items of every list of Shoji, in the same order; the inspector shows the fields that a message has and adds none)
         BMenuItem* add = new BMenuItem(B_TRANSLATE("New" B_UTF8_ELLIPSIS), NULL);
         add->SetEnabled(false);
@@ -510,8 +510,7 @@ private:
         menu->AddItem(copyPath);
         menu->AddItem(copyValue);
         menu->SetTargetForItems(fOwner);
-        // (asynchronous: the looper deletes the menu when it is closed)
-        menu->Go(screenWhere, true, true, true);
+        menu->Open(screenWhere);
     }
 
     BMessenger  fOwner;

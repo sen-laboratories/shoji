@@ -30,6 +30,7 @@
 #include <sen/SenList.h>
 
 #include "ShojiAddress.h"
+#include "ShojiContextMenu.h"
 #include "ShojiListControl.h"
 #include "../templates/FormColumns.h"
 #include <Catalog.h>
@@ -234,6 +235,8 @@ public:
         MakeFocus(true);
 
         if ((buttons & B_SECONDARY_MOUSE_BUTTON) != 0) {
+            if (shoji::ContextMenu::IsOpen())
+                return;
             if (index >= 0)
                 Select(index);
             else
@@ -266,7 +269,13 @@ public:
     virtual void KeyDown(const char* bytes, int32 numBytes)
     {
         CancelPendingEdit();
-        if (fEditable && numBytes == 1) {
+        // (Command-E edits, as Edit name in Tracker; Space edits, too)
+        const bool command = (modifiers() & B_COMMAND_KEY) != 0;
+        if (fEditable && numBytes == 1 && CurrentSelection() >= 0 && ((command && (bytes[0] == 'e' || bytes[0] == 'E')) || (!command && bytes[0] == B_SPACE))) {
+            fControl.SendMessage(ShojiListControl::kEditValue);
+            return;
+        }
+        if (fEditable && numBytes == 1 && !command) {
             switch (bytes[0]) {
                 case B_DELETE:
                 case B_BACKSPACE:
@@ -292,7 +301,9 @@ public:
 private:
     void ShowMenu(BPoint screenWhere)
     {
-        BPopUpMenu* menu = new BPopUpMenu("values", false, false);
+        if (shoji::ContextMenu::IsOpen())
+            return;
+        shoji::ContextMenu* menu = new shoji::ContextMenu("values");
         const bool selected = CurrentSelection() >= 0;
         ShojiListControl* control = dynamic_cast<ShojiListControl*>(Parent() != NULL ? Parent()->Parent() : NULL);
 
@@ -331,8 +342,7 @@ private:
         menu->AddItem(remove);
 
         menu->SetTargetForItems(fControl);
-        // (asynchronous: the menu is deleted by the looper when it is closed)
-        menu->Go(screenWhere, true, true, true);
+        menu->Open(screenWhere);
     }
 
     BMessenger  fControl;
@@ -361,8 +371,6 @@ ShojiListControl::ShojiListControl(const char* name, char separator, const char*
     fList = new ShojiValueList();
     // (the invocation of a list that cannot be edited: Enter opens the value)
     fList->SetInvocationMessage(new BMessage(kOpenValue));
-    fList->SetToolTip(B_TRANSLATE("Click the selected value again to change it, double-click an address to open it, the empty part (or +) to add a value.\n"
-        "Delete removes the selected value."));
     BScrollView* scroll = new BScrollView("scroll", fList, 0, false, true, B_FANCY_BORDER);
     fScroll = scroll;
     _SizeForValues();
