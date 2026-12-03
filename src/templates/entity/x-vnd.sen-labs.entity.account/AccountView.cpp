@@ -10,10 +10,10 @@
 
 
 AccountView::AccountView() : FormView("Account View") {
-    // the name of the account on its service (the handle) and the service (the home page of it as an IRI: https://bsky.app); the page of the account is where it can be seen
-    AddField("foaf:accountName", B_TRANSLATE("Account name"));
+    // the service (from the list of the ontology: shown by its name, stored as its home page, https://bsky.app; another one as the address of its server) and the name of the account
+    // on it (the handle). The page of the account is made from both by Robin, the person enricher (Shoji asks it when one of them is changed): it is not written by hand.
     AddField("foaf:accountServiceHomepage", B_TRANSLATE("Service"));
-    AddField("foaf:accountProfilePage", B_TRANSLATE("Profile"));
+    AddField("foaf:accountName", B_TRANSLATE("Handle"));
     AddField("dc:description", B_TRANSLATE("Description"));
     AddField("META:TYPE", B_TRANSLATE("Semantic Type"));
     Finish();

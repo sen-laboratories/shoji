@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <sen/SenAttrInfo.h>
+#include <sen/SenAttrValues.h>
 
 // sent by a control to its window: the value was changed but is not stored yet
 #define SHOJI_MSG_ATTR_EDITED   'SHed'
@@ -82,6 +83,11 @@ status_t    RestoreAttribute(BNode& node, const char* name, const ShojiAttribute
 // the value of a control as text (check boxes: "1" or "0"), false if the control is not supported.
 bool        GetControlValue(BView* view, BString* text);
 bool        SetControlValue(BView* view, const char* text);
+
+// A text field whose common values stand for something else that is stored (sento SenAttrValues.h: the service of an account is shown as Bluesky, stored as https://bsky.app):
+// SetControlValue() shows the value, GetControlValue() gives what is stored. Forget it before the field goes.
+void        SetStoredForms(BView* view, const sen::attrvalues::Values& values);
+void        ForgetStoredForms(BView* view);
 
 // A control that shows a value that cannot be changed. A text field is not disabled (that would grey its label, too, and a label is always readable): it cannot be edited and
 // has the look of a disabled field. The other controls are disabled.

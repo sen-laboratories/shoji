@@ -12,12 +12,14 @@
 #include <ListView.h>
 #include <Menu.h>
 #include <MenuItem.h>
+#include <MessageRunner.h>
 #include <Messenger.h>
 #include <PopUpMenu.h>
 #include <ScrollView.h>
 #include <StringView.h>
 #include <TextView.h>
 #include <ToolTip.h>
+#include <Url.h>
 #include <Window.h>
 
 #include <algorithm>
@@ -27,6 +29,7 @@
 
 #include <sen/SenList.h>
 
+#include "ShojiAddress.h"
 #include "ShojiListControl.h"
 #include "../templates/FormColumns.h"
 #include <Catalog.h>
@@ -163,6 +166,11 @@ private:
 
 // ---- the list: its mouse and keys are what it does that BListView does not
 
+/**
+ * A click selects a value (as in any list). A double click opens it (the page of an account, the address that a value is: see ShojiListControl::CanOpen), a double click on the
+ * empty part adds one. A click on the value that is selected already, which no second click follows within the time of a double click, edits it (as in the Finder and in Akita).
+ * The context menu has the same items for every list (New, Open, Edit, Delete): what does not apply is disabled.
+ */
 class ShojiValueList : public BListView {
 public:
     ShojiValueList()
@@ -171,18 +179,20 @@ public:
         fEditable(true),
         fExternal(false),
         fChoices(NULL),
-        fItemTip(NULL)
+        fItemTip(NULL),
+        fEditRunner(NULL)
     {
     }
 
     virtual ~ShojiValueList()
     {
+        delete fEditRunner;
         if (fItemTip != NULL)
             fItemTip->ReleaseReference();
     }
 
     void SetEditable(bool editable) { fEditable = editable; }
-    /** an external list (its values are opened, not edited) and the items of the menu that add a value of a kind */
+    /** an external list (its values are opened by the target) and the items of the menu that add a value of a kind */
     void SetMenuConfig(bool external, const BMessage* choices) { fExternal = external; fChoices = choices; }
 
     // a value with a tooltip of its own (the service of an account) shows it, elsewhere the tooltip of the list is shown
@@ -205,14 +215,24 @@ public:
     void SetControl(const BMessenger& control) { fControl = control; }
     bool HasControl() const { return fControl.IsValid(); }
 
+    /** the edit that a click on the selected value is going to start does not come (another click, a key, the list is changed) */
+    void CancelPendingEdit()
+    {
+        delete fEditRunner;
+        fEditRunner = NULL;
+    }
+
     virtual void MouseDown(BPoint where)
     {
         BMessage* message = Window() != NULL ? Window()->CurrentMessage() : NULL;
         int32 buttons = message != NULL ? message->GetInt32("buttons", 0) : 0;
         int32 clicks = message != NULL ? message->GetInt32("clicks", 1) : 1;
+        const int32 index = IndexOf(where);
+        // (the value was selected before this click: a click on it alone edits it, once the time of a double click is over)
+        const bool wasSelected = index >= 0 && IsItemSelected(index) && IsFocus();
+        CancelPendingEdit();
         MakeFocus(true);
 
-        const int32 index = IndexOf(where);
         if ((buttons & B_SECONDARY_MOUSE_BUTTON) != 0) {
             if (index >= 0)
                 Select(index);
@@ -222,17 +242,30 @@ public:
             return;
         }
 
-        // (a double click on a value is the invocation of the list: it changes the value, see ShojiListControl)
-        if (clicks >= 2 && index < 0 && fEditable) {
-            DeselectAll();
-            fControl.SendMessage(ShojiListControl::kAddValue);
+        if (clicks >= 2) {
+            if (index >= 0) {
+                Select(index);
+                fControl.SendMessage(ShojiListControl::kOpenValue);
+            } else if (fEditable) {
+                DeselectAll();
+                fControl.SendMessage(ShojiListControl::kAddValue);
+            }
             return;
         }
+
         BListView::MouseDown(where);
+        if (wasSelected && fEditable && CurrentSelection() == index) {
+            bigtime_t interval = 500000;
+            get_click_speed(&interval);
+            BMessage edit(ShojiListControl::kSlowClickEdit);
+            edit.AddInt32("index", index);
+            fEditRunner = new BMessageRunner(fControl, &edit, interval + 50000, 1);
+        }
     }
 
     virtual void KeyDown(const char* bytes, int32 numBytes)
     {
+        CancelPendingEdit();
         if (fEditable && numBytes == 1) {
             switch (bytes[0]) {
                 case B_DELETE:
@@ -245,8 +278,9 @@ public:
                     fControl.SendMessage(ShojiListControl::kAddValue);
                     return;
                 case B_ENTER:
+                    // (Enter opens the value of an external list, and edits the others)
                     if (CurrentSelection() >= 0)
-                        fControl.SendMessage(ShojiListControl::kEditValue);
+                        fControl.SendMessage(fExternal ? ShojiListControl::kOpenValue : ShojiListControl::kEditValue);
                     return;
                 default:
                     break;
@@ -259,27 +293,43 @@ private:
     void ShowMenu(BPoint screenWhere)
     {
         BPopUpMenu* menu = new BPopUpMenu("values", false, false);
-        BMenuItem* add = new BMenuItem(B_TRANSLATE("Add" B_UTF8_ELLIPSIS), new BMessage(ShojiListControl::kAddValue));
-        BMenuItem* remove = new BMenuItem(B_TRANSLATE("Delete"), new BMessage(ShojiListControl::kDeleteValue));
-        add->SetEnabled(fEditable);
-        remove->SetEnabled(fEditable && CurrentSelection() >= 0);
-        menu->AddItem(add);
-        // (the values of a kind: Add GitHub account…)
+        const bool selected = CurrentSelection() >= 0;
+        ShojiListControl* control = dynamic_cast<ShojiListControl*>(Parent() != NULL ? Parent()->Parent() : NULL);
+
+        // New: a value, or a value of a kind (an account on a service: New > GitHub…)
         const char* label = NULL;
-        for (int32 i = 0; fChoices != NULL && fChoices->FindString("label", i, &label) == B_OK; i++) {
-            BMessage* message = new BMessage(ShojiListControl::kAddValue);
-            message->AddString("hint", fChoices->GetString("hint", i, ""));
-            BMenuItem* choice = new BMenuItem(label, message);
-            choice->SetEnabled(fEditable);
-            menu->AddItem(choice);
+        if (fChoices != NULL && fChoices->FindString("label", 0, &label) == B_OK) {
+            BMenu* kinds = new BMenu(B_TRANSLATE("New"));
+            BMessage* any = new BMessage(ShojiListControl::kAddValue);
+            any->AddString("hint", "");
+            kinds->AddItem(new BMenuItem(fChoices->GetString("any", B_TRANSLATE("Value" B_UTF8_ELLIPSIS)), any));
+            kinds->AddSeparatorItem();
+            for (int32 i = 0; fChoices->FindString("label", i, &label) == B_OK; i++) {
+                BMessage* message = new BMessage(ShojiListControl::kAddValue);
+                message->AddString("hint", fChoices->GetString("hint", i, ""));
+                kinds->AddItem(new BMenuItem(label, message));
+            }
+            kinds->SetTargetForItems(fControl);
+            BMenuItem* item = new BMenuItem(kinds);
+            item->SetEnabled(fEditable);
+            menu->AddItem(item);
+        } else {
+            BMenuItem* add = new BMenuItem(B_TRANSLATE("New" B_UTF8_ELLIPSIS), new BMessage(ShojiListControl::kAddValue));
+            add->SetEnabled(fEditable);
+            menu->AddItem(add);
         }
-        if (fExternal) {
-            BMenuItem* open = new BMenuItem(B_TRANSLATE("Open"), new BMessage(ShojiListControl::kEditValue));
-            open->SetEnabled(CurrentSelection() >= 0);
-            menu->AddSeparatorItem();
-            menu->AddItem(open);
-        }
+        menu->AddSeparatorItem();
+
+        BMenuItem* open = new BMenuItem(B_TRANSLATE("Open"), new BMessage(ShojiListControl::kOpenValue));
+        open->SetEnabled(selected && control != NULL && control->CanOpen(CurrentSelection()));
+        menu->AddItem(open);
+        BMenuItem* edit = new BMenuItem(B_TRANSLATE("Edit"), new BMessage(ShojiListControl::kEditValue));
+        edit->SetEnabled(fEditable && selected);
+        menu->AddItem(edit);
+        BMenuItem* remove = new BMenuItem(B_TRANSLATE("Delete"), new BMessage(ShojiListControl::kDeleteValue));
+        remove->SetEnabled(fEditable && selected);
         menu->AddItem(remove);
+
         menu->SetTargetForItems(fControl);
         // (asynchronous: the menu is deleted by the looper when it is closed)
         menu->Go(screenWhere, true, true, true);
@@ -290,6 +340,7 @@ private:
     bool        fExternal;
     const BMessage* fChoices;
     BTextToolTip*   fItemTip;
+    BMessageRunner* fEditRunner;
 };
 
 
@@ -308,8 +359,10 @@ ShojiListControl::ShojiListControl(const char* name, char separator, const char*
     const float spacing = be_control_look->DefaultItemSpacing();
 
     fList = new ShojiValueList();
-    fList->SetInvocationMessage(new BMessage(kEditValue));
-    fList->SetToolTip(B_TRANSLATE("Double-click a value to change it, the empty part (or + ) to add one.\nDelete removes the selected value."));
+    // (the invocation of a list that cannot be edited: Enter opens the value)
+    fList->SetInvocationMessage(new BMessage(kOpenValue));
+    fList->SetToolTip(B_TRANSLATE("Click the selected value again to change it, double-click an address to open it, the empty part (or +) to add a value.\n"
+        "Delete removes the selected value."));
     BScrollView* scroll = new BScrollView("scroll", fList, 0, false, true, B_FANCY_BORDER);
     fScroll = scroll;
     _SizeForValues();
@@ -395,6 +448,12 @@ void ShojiListControl::SetExternalTarget(const BMessenger& target)
     fList->SetToolTip((const char*)NULL);
 }
 
+void ShojiListControl::SetAnyChoiceLabel(const char* label)
+{
+    fChoices.RemoveName("any");
+    fChoices.AddString("any", label);
+}
+
 void ShojiListControl::AddChoice(const char* label, const char* hint)
 {
     fChoices.AddString("label", label);
@@ -404,6 +463,7 @@ void ShojiListControl::AddChoice(const char* label, const char* hint)
 
 void ShojiListControl::SetEntries(std::vector<Entry>& entries)
 {
+    static_cast<ShojiValueList*>(fList)->CancelPendingEdit();
     if (fEditing >= 0)
         _EndEdit(false);
     while (BListItem* item = fList->RemoveItem((int32) 0))
@@ -415,16 +475,36 @@ void ShojiListControl::SetEntries(std::vector<Entry>& entries)
     _SizeForValues();
 }
 
-// a value of an external list is opened by its target (the page of an account)
+bool ShojiListControl::CanOpen(int32 index) const
+{
+    BStringItem* item = dynamic_cast<BStringItem*>(fList->ItemAt(index));
+    if (item == NULL || (index == fEditing && fEditingNew))
+        return false;
+    // (the target of an external list opens its values: the page of an account, else its file)
+    if (fExternal.IsValid())
+        return dynamic_cast<ShojiListItem*>(item) != NULL;
+    BString link;
+    return shoji::AddressOf(item->Text(), &link);
+}
+
+// A value is opened: a value of an external list by its target (the page of an account), an address in the browser (or what opens it); the others are not opened.
 void ShojiListControl::_OpenSelected()
 {
-    ShojiListItem* item = dynamic_cast<ShojiListItem*>(fList->ItemAt(fList->CurrentSelection()));
-    if (item == NULL || !fExternal.IsValid())
+    const int32 index = fList->CurrentSelection();
+    if (!CanOpen(index))
         return;
-    BMessage open(kExternalOpen);
-    open.AddString("list", Name());
-    open.AddMessage("data", &item->Data());
-    fExternal.SendMessage(&open);
+    if (fExternal.IsValid()) {
+        ShojiListItem* item = dynamic_cast<ShojiListItem*>(fList->ItemAt(index));
+        BMessage open(kExternalOpen);
+        open.AddString("list", Name());
+        open.AddMessage("data", &item->Data());
+        fExternal.SendMessage(&open);
+        return;
+    }
+    BStringItem* item = dynamic_cast<BStringItem*>(fList->ItemAt(index));
+    BString link;
+    if (item != NULL && shoji::AddressOf(item->Text(), &link))
+        BUrl(link.String(), true).OpenWithPreferredApplication();
 }
 
 ShojiListControl::~ShojiListControl()
@@ -467,6 +547,7 @@ void ShojiListControl::SetEnabled(bool enabled)
 
 void ShojiListControl::SetListText(const char* text)
 {
+    static_cast<ShojiValueList*>(fList)->CancelPendingEdit();
     if (fEditing >= 0)
         _EndEdit(false);
 
@@ -511,6 +592,7 @@ void ShojiListControl::_BeginEdit(int32 index, bool isNew)
 {
     if (!IsEnabled() || index < 0 || index >= fList->CountItems())
         return;
+    static_cast<ShojiValueList*>(fList)->CancelPendingEdit();
     if (fEditing >= 0)
         _EndEdit(true);
     // (keeping the value that was edited before can have removed a value: the index is looked up again by the item)
@@ -555,7 +637,8 @@ void ShojiListControl::_EndEdit(bool keep)
     if (item == NULL)
         return;
 
-    // an external list: what was typed goes to the target, which shows it when it is made (an account is made by Robin)
+    // an external list: what was typed goes to the target, which shows it when it is made (an account is made by Robin); a value that was changed is told to the target
+    // with its data (a value made empty is not removed: Delete does that)
     if (fExternal.IsValid()) {
         if (isNew)
             delete fList->RemoveItem(index);
@@ -565,6 +648,17 @@ void ShojiListControl::_EndEdit(bool keep)
             add.AddString("text", text);
             add.AddString("hint", fAddHint);
             fExternal.SendMessage(&add);
+        }
+        // (a new value was removed above: its item is gone)
+        ShojiListItem* entry = isNew ? NULL : dynamic_cast<ShojiListItem*>(item);
+        if (!isNew && keep && !text.IsEmpty() && entry != NULL && text != entry->Text()) {
+            entry->SetText(text.String());
+            fList->InvalidateItem(index);
+            BMessage edit(kExternalEdit);
+            edit.AddString("list", Name());
+            edit.AddString("text", text);
+            edit.AddMessage("data", &entry->Data());
+            fExternal.SendMessage(&edit);
         }
         fAddHint = "";
         fList->MakeFocus(true);
@@ -631,11 +725,17 @@ void ShojiListControl::_DeleteSelected()
 void ShojiListControl::MessageReceived(BMessage* message)
 {
     switch (message->what) {
+        case kOpenValue:
+            // (a double click on a value, Open in the menu, Enter on a value of an external list)
+            _OpenSelected();
+            break;
         case kEditValue:
-            // (Enter on a value, and the double click that the list invokes; a value of an external list is opened)
-            if (fExternal.IsValid())
-                _OpenSelected();
-            else
+            // (Enter on a value, Edit in the menu)
+            _BeginEdit(fList->CurrentSelection(), false);
+            break;
+        case kSlowClickEdit:
+            // (a click on the selected value that no second click followed: it is edited if it is still the one that is selected)
+            if (message->GetInt32("index", -1) == fList->CurrentSelection() && fEditing < 0)
                 _BeginEdit(fList->CurrentSelection(), false);
             break;
         case kAddValue:

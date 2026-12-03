@@ -22,10 +22,13 @@ class ShojiValueEditor;
  * The value of an attribute that is a list (the attribute info of its MIME type says so, see sento SenAttrInfo.h) as a list of values instead of one
  * string with separators. The values are edited in the list itself, there are no buttons and no field beside it:
  *
- *   - a double click on a value changes it, in the list; a double click on the empty part of the list (below the values) adds one
- *   - Enter on the selected value changes it, Delete (or Backspace) removes it, + (or Insert) adds one
- *   - the context menu (right click) has *Add…* and *Delete*
+ *   - a click selects a value; a double click opens it (CanOpen(): an address, the value of an external list), a double click on the empty part of the list adds one
+ *   - a click on the value that is selected already, which no second click follows (a slow double click, as in the Finder), changes it, in the list
+ *   - Enter on the selected value changes it (opens it in an external list), Delete (or Backspace) removes it, + (or Insert) adds one
+ *   - the context menu (right click) has the same items in every list: *New…* (a submenu New with the kinds of an external list), *Open*, *Edit* and *Delete*; what does not apply is disabled
  *   - Enter or leaving the field keeps what was typed, Escape takes it back; a value that is made empty is removed
+ *
+ * An address is not drawn as a link (most values of a list are not addresses, and a list of links would look like something else): it is opened by the double click.
  *
  * The text of the attribute is split and joined with the rules of SenList.h, so a value can hold the separator (it is quoted when it is stored).
  *
@@ -36,8 +39,8 @@ class ShojiValueEditor;
  *
  * A list can also show what is not one attribute (the accounts of a person, which are relations): SetExternalTarget(). Its values are then set with SetEntries() (with an icon and
  * a tooltip each), and what the user does is told to the target instead of being done in the list: a value that is typed (kExternalAdd, with the hint of the menu item that asked
- * for it), the selected value that is deleted (kExternalDelete) and the one that is opened by a double click or Enter (kExternalOpen), each with the data of its entry. The target
- * sets the entries again when the change is made.
+ * for it), the selected value that is deleted (kExternalDelete), the one that is opened by a double click or Enter (kExternalOpen) and the one whose text was changed in the list
+ * (kExternalEdit, with "text"), each with the data of its entry. The target sets the entries again when the change is made.
  *
  * In the column of lists of a form (FormColumns) the list fills the height that it gets (SetFillsHeight): the lists of the column share its height by the number of their values.
  */
@@ -78,8 +81,12 @@ public:
     bool                IsExternal() const { return fExternal.IsValid(); }
     /** the values of an external list; the icons are taken over */
     void                SetEntries(std::vector<Entry>& entries);
-    /** an item of the context menu that adds a value of a kind (Add GitHub account…): @p hint goes with the value that is typed */
+    /** an item of the submenu New of the context menu that adds a value of a kind (New > GitHub…): @p hint goes with the value that is typed */
     void                AddChoice(const char* label, const char* hint);
+    /** the first item of that submenu, which adds a value of any kind (Handle or address…) */
+    void                SetAnyChoiceLabel(const char* label);
+    /** whether the value can be opened: a value of an external list, an address (https://…, www.…, mailto:…) */
+    bool                CanOpen(int32 index) const;
 
     virtual void        AttachedToWindow();
     virtual void        MessageReceived(BMessage* message);
@@ -90,12 +97,15 @@ public:
         kAddValue       = 'LCad',
         kDeleteValue    = 'LCrm',
         kEditValue      = 'LCed',
+        kOpenValue      = 'LCop',
+        kSlowClickEdit  = 'LCsc',
         kEditorKept     = 'LCok',
         kEditorCancelled= 'LCcn',
         // what an external list tells its target (with "text" and "hint", or "data", and "list": the name of the control)
         kExternalAdd    = 'LCxa',
         kExternalDelete = 'LCxd',
-        kExternalOpen   = 'LCxo'
+        kExternalOpen   = 'LCxo',
+        kExternalEdit   = 'LCxe'
     };
 
 private:
@@ -121,6 +131,6 @@ private:
     BMessage*           fModificationMessage;
     bool                fFillsHeight;
     BMessenger          fExternal;
-    BMessage            fChoices;       // "label" and "hint" of the items that add a value of a kind
+    BMessage            fChoices;       // "label" and "hint" of the items that add a value of a kind, "any": the label of the one that adds any
     BString             fAddHint;       // the hint of the value that is being typed
 };

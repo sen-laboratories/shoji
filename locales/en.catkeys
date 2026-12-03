@@ -1,4 +1,4 @@
-1	English	application/x-vnd.sen-labs.shoji	1069253964
+1	English	application/x-vnd.sen-labs.shoji	3591425189
 File	ShojiMessageWindow		File
 The value is not valid for this attribute, the previous one has been restored.	ShojiWindow		The value is not valid for this attribute, the previous one has been restored.
 About Shoji	ShojiWindow		About Shoji
@@ -8,7 +8,6 @@ Quit	ShojiMessageWindow		Quit
 Copy path key	ShojiMessageInspector		Copy path key
 Semantic Type	ShojiWindow		Semantic Type
 times	ShojiWindow		times
-Account name	AccountView		Account name
 Keywords	PaperView		Keywords
 Location	PersonView		Location
 Service	AccountView		Service
@@ -26,6 +25,7 @@ First name	PersonView		First name
 Citations	InstitutionView		Citations
 Subjects	BookView		Subjects
 Type	PlaceView		Type
+Edit	ShojiListControl		Edit
 (empty)	ShojiWindow		(empty)
 Abstract	PaperView		Abstract
 Last name	PersonView		Last name
@@ -35,11 +35,10 @@ Open access	PaperView		Open access
 Date	BookView		Date
 Location	EventView		Location
 Defaults	ShojiMessageWindow		Defaults
+This file has no attributes to show.	ShojiGenericFormView		This file has no attributes to show.
 OK	ShojiWindow		OK
 Ends	ShojiWindow		Ends
-This file has no attributes to show.	ShojiGenericFormView		This file has no attributes to show.
 Description	EventView		Description
-Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile. A name alone (a GitHub, X or Bluesky name) is added with the item of the context menu.\nDouble-click an account to open its page; Delete removes it from the person (its file stays).	ShojiWindow		Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile. A name alone (a GitHub, X or Bluesky name) is added with the item of the context menu.\nDouble-click an account to open its page; Delete removes it from the person (its file stays).
 DOI	PaperView		DOI
 Full name	InstitutionView		Full name
 Same as	InstitutionView		Same as
@@ -59,6 +58,7 @@ E-Mail	ContactView		E-Mail
 Repeats	EventView		Repeats
 years	ShojiWindow		years
 E-Mail	InstitutionView		E-Mail
+Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile (x.com/alice). A name alone (on GitHub, X or Bluesky) is added with New in the context menu.\nDouble-click an account to open its page, click the selected one again to change its handle; Delete removes it from the person (its file stays).	ShojiWindow		Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile (x.com/alice). A name alone (on GitHub, X or Bluesky) is added with New in the context menu.\nDouble-click an account to open its page, click the selected one again to change its handle; Delete removes it from the person (its file stays).
 Settings…	ShojiWindow		Settings…
 Name	ContactView		Name
 OK	ShojiLinkLabel		OK
@@ -66,6 +66,7 @@ All day	ShojiDateTimeControl		All day
 About Shoji	ShojiMessageWindow		About Shoji
 Delete	ShojiMessageInspector		Delete
 Other names	InstitutionView		Other names
+New…	ShojiMessageInspector		New…
 ZIP code	ContactView		ZIP code
 Same as	PlaceView		Same as
 Title	EventView		Title
@@ -98,11 +99,10 @@ Topics	InstitutionView		Topics
 Region	PlaceView		Region
 Failed to resolve input file.	ShojiApp		Failed to resolve input file.
 Keep my change	ShojiWindow		Keep my change
-Add Bluesky account…	ShojiWindow		Add Bluesky account…
-Add GitHub account…	ShojiWindow		Add GitHub account…
 This is not an address that a web browser can open.	ShojiLinkLabel		This is not an address that a web browser can open.
 Oh no.	ShojiMessageWindow		Oh no.
 There is nothing to set here.	ShojiMessageView		There is nothing to set here.
+Value…	ShojiListControl		Value…
 Custom…	ShojiWindow		Custom…
 Shoji Settings	ShojiSettingsWindow		Shoji Settings
 Other names	PlaceView		Other names
@@ -114,18 +114,20 @@ Mobile	ContactView		Mobile
 Status	EventView		Status
 Attendance	EventView		Attendance
 Kind of work	PaperView		Kind of work
+This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097).	ShojiLinkLabel		This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097).
 Semantic Type	AccountView		Semantic Type
 The FileTypes preferences could not be started.	ShojiLinkLabel		The FileTypes preferences could not be started.
 Title	BookView		Title
 Where the event takes place. Click the label to look the place up and relate the event to it.	EventView		Where the event takes place. Click the label to look the place up and relate the event to it.
 Country	ContactView		Country
-(removed)	ShojiWindow		(removed)
 Authors	BookView		Authors
+(removed)	ShojiWindow		(removed)
+Handle or address…	ShojiWindow		Handle or address…
 Event Type	EventView		Event Type
-Profile	AccountView		Profile
 ORCID	PersonView		ORCID
 Phone	InstitutionView		Phone
 City	InstitutionView		City
+Open	ShojiMessageInspector		Open
 Nickname	PersonView		Nickname
 Organizer	EventView		Organizer
 Photo credit	PersonView		Photo credit
@@ -149,32 +151,33 @@ Description	AccountView		Description
 Inspector	ShojiMessageWindow		Inspector
 Accounts	PersonView		Accounts
 days	ShojiWindow		days
-Add X account…	ShojiWindow		Add X account…
 Cancel	ShojiWindow		Cancel
-Add…	ShojiListControl		Add…
 Associate Shoji with:	ShojiSettingsWindow		Associate Shoji with:
 Shoji Entity Viewer	ShojiWindow		Shoji Entity Viewer
 Web site	PlaceView		Web site
 After	ShojiWindow		After
 Settings…	ShojiMessageWindow		Settings…
+New	ShojiListControl		New
+New…	ShojiListControl		New…
 City	PlaceView		City
 File	ShojiWindow		File
 (read-only)	ShojiMessageWindow		(read-only)
 All file types with a template, too	ShojiSettingsWindow		All file types with a template, too
+Handle	AccountView		Handle
 Authors	PaperView		Authors
 Latitude	PlaceView		Latitude
 Homepage	PersonView		Homepage
 Birthday	PersonView		Birthday
 Revert	ShojiWindow		Revert
 Company	ContactView		Company
-Double-click a value to change it, the empty part (or + ) to add one.\nDelete removes the selected value.	ShojiListControl		Double-click a value to change it, the empty part (or + ) to add one.\nDelete removes the selected value.
 Semantic Type	PaperView		Semantic Type
 (type of attribute '%name%' is not supported)	ShojiGenericFormView		(type of attribute '%name%' is not supported)
+ISBN	BookView		ISBN
 Repeat	ShojiWindow		Repeat
 Form	ShojiMessageWindow		Form
-ISBN	BookView		ISBN
 Duration	EventView		Duration
 City	ContactView		City
+Click the selected value again to change it, double-click an address to open it, the empty part (or +) to add a value.\nDelete removes the selected value.	ShojiListControl		Click the selected value again to change it, double-click an address to open it, the empty part (or +) to add a value.\nDelete removes the selected value.
 Use the new value	ShojiWindow		Use the new value
 Elevation	PlaceView		Elevation
 URL	EventView		URL

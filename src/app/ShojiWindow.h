@@ -76,6 +76,9 @@ class ShojiWindow : public BWindow
         void                ExternalChange(const char* name);
         void                RefreshAccounts();
         void                AddAccount(const char* account, const char* service);
+        void                WireAccount();
+        void                WireAccount(const entry_ref& account);
+        void                RenameAccount(const BMessage& data, const char* handle);
         void                OpenAccount(const BMessage& data);
         void                RemoveAccount(const BMessage& data);
 
@@ -110,6 +113,7 @@ class ShojiWindow : public BWindow
         sen::StripeView*    fStripe;            // the picture on the left, which is replaced when the thumbnail of the file is written (the place enricher does that a moment after the window was opened)
         BString             fMimeType;          // the type of the file shown
         std::vector<sen::FilterPopUpMenu*> fFilterMenus;    // the lists of common values that follow the text fields of attributes with values (ConnectControls)
+        std::vector<BView*> fStoredFormFields;  // the fields among them whose values stand for what is stored (shoji::SetStoredForms)
         BString             fPendingPlace;  // the text of a Location that the place enricher is looking up: its place is opened when it is linked
         shoji::NameLink     fNameLink;      // the name fields before the last change
         bool                fNameSync;      // the window sets a name field itself: no change of the user

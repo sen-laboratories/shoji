@@ -9,6 +9,7 @@
 #include <PopUpMenu.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
+#include <MessageRunner.h>
 #include <NodeMonitor.h>
 #include <Bitmap.h>
 #include <Button.h>
@@ -70,6 +71,7 @@ static const ssize_t kMaxThumbnailSize = 4 * 1024 * 1024;
 static const float kPictureHeight = 128;
 static const uint32 kMsgRevert = 'SHrv';
 static const uint32 kMsgExternalChoice = 'SHxc';
+static const uint32 kMsgRefreshAccounts = 'SHra';
 // the names of a person (they follow each other, see NameEdited)
 static const char* const kFullName = "foaf:name";
 static const char* const kFirstName = "foaf:givenName";
@@ -247,6 +249,9 @@ ShojiWindow::~ShojiWindow()
     for (sen::FilterPopUpMenu* menu : fFilterMenus)
         delete menu;
     fFilterMenus.clear();
+    for (BView* field : fStoredFormFields)
+        shoji::ForgetStoredForms(field);
+    fStoredFormFields.clear();
 
     if (fEntityView != NULL) {
         // the window deletes its views; one that never was added (a failed setup) is ours
@@ -456,6 +461,17 @@ void ShojiWindow::MessageReceived(BMessage* message)
             // an account typed in the list of accounts (the hint: the service that the menu item named)
             AddAccount(message->GetString("text", ""), message->GetString("hint", ""));
             break;
+        case ShojiListControl::kExternalEdit:
+        {
+            // the handle of an account was changed in the list
+            BMessage data;
+            if (message->FindMessage("data", &data) == B_OK)
+                RenameAccount(data, message->GetString("text", ""));
+            break;
+        }
+        case kMsgRefreshAccounts:
+            RefreshAccounts();
+            break;
         case ShojiListControl::kExternalOpen:
         case ShojiListControl::kExternalDelete:
         {
@@ -656,6 +672,9 @@ void ShojiWindow::ConnectControls()
                     menu->SetExtraItem(B_TRANSLATE("Custom" B_UTF8_ELLIPSIS), BMessenger(this), BMessage(SHOJI_MSG_REPEAT_PICKER));
                 menu->AttachTo(textControl->TextView());
                 fFilterMenus.push_back(menu);
+                // (values that stand for what is stored: the service of an account is shown as Bluesky, stored as https://bsky.app)
+                shoji::SetStoredForms(textControl, values);
+                fStoredFormFields.push_back(textControl);
             }
         } else if (BCheckBox* checkBox = dynamic_cast<BCheckBox*>(view)) {
             checkBox->SetMessage(commit);
@@ -855,7 +874,49 @@ status_t ShojiWindow::Commit(const char* name)
     if (!followedEnd.IsEmpty())
         Commit("schema:endDate");
 
+    // the handle or the service of an account: the page of its profile and its icon follow them
+    if (strcmp(name, sen::onto::people::attr::kAccountName) == 0 || strcmp(name, sen::onto::people::attr::kAccountService) == 0)
+        WireAccount();
+
     return B_OK;
+}
+
+// Robin, the person enricher, makes the page of the profile of an Account file from its handle and its service (and gives it the logo of the service); the fields follow when it has
+// written them. (Nothing is said if Robin is not there: the page is not made then.)
+void ShojiWindow::WireAccount()
+{
+    if (fMimeType == sen::onto::people::mime::kAccount)
+        WireAccount(fRef);
+}
+
+void ShojiWindow::WireAccount(const entry_ref& account)
+{
+    BMessage wire(B_REFS_RECEIVED);
+    wire.AddRef("refs", &account);
+    be_roster->Launch(kRobinSignature, &wire);
+}
+
+// The handle of an account of the person was changed in the list: the Account file gets it, Robin makes the page of the profile again (and the service, if the handle names its
+// own: x.com/alice), and the list shows what the file says once that is done.
+void ShojiWindow::RenameAccount(const BMessage& data, const char* handle)
+{
+    entry_ref ref;
+    if (!fWritable || handle == NULL || handle[0] == '\0' || data.FindRef("ref", &ref) != B_OK)
+        return;
+    BNode node(&ref);
+    status_t result = node.InitCheck();
+    if (result == B_OK) {
+        const ssize_t written = node.WriteAttr(sen::onto::people::attr::kAccountName, B_STRING_TYPE, 0, handle, strlen(handle) + 1);
+        result = written < 0 ? (status_t)written : B_OK;
+    }
+    if (result != B_OK) {
+        ShowUserError("Change account", "The handle could not be written to the account.", result);
+        RefreshAccounts();
+        return;
+    }
+    WireAccount(ref);
+    // (the file of the account is not watched here: the list reads it again when Robin has had the time to write it)
+    BMessageRunner::StartSending(BMessenger(this), new BMessage(kMsgRefreshAccounts), 1500000, 1);
 }
 
 // puts all attributes back as the file had them when it was opened
@@ -892,6 +953,8 @@ void ShojiWindow::Revert()
     RememberNames();
     UpdateTitle();
     UpdateRevertButton();
+    // (the page and the icon of an account are not attributes of the form: they follow the handle and the service that are back)
+    WireAccount();
 }
 
 // The user typed an account of the person: Robin makes the Account file beside the person and relates it (it says what is wrong, and the row follows when the relation is stored).
@@ -925,9 +988,11 @@ void ShojiWindow::RefreshAccounts()
             return;
         list = new ShojiListControl("accounts", ';');
         list->SetExternalTarget(BMessenger(this));
-        list->AddChoice(B_TRANSLATE("Add GitHub account" B_UTF8_ELLIPSIS), "github");
-        list->AddChoice(B_TRANSLATE("Add X account" B_UTF8_ELLIPSIS), "x");
-        list->AddChoice(B_TRANSLATE("Add Bluesky account" B_UTF8_ELLIPSIS), "bluesky");
+        // (New > the services whose plain names are told apart only by the service; the others say it by their form)
+        list->SetAnyChoiceLabel(B_TRANSLATE("Handle or address" B_UTF8_ELLIPSIS));
+        list->AddChoice("Bluesky" B_UTF8_ELLIPSIS, "bluesky");
+        list->AddChoice("GitHub" B_UTF8_ELLIPSIS, "github");
+        list->AddChoice("X" B_UTF8_ELLIPSIS, "x");
         layout->AddView(index, list);
         delete placeholder;
         list->SetFillsHeight(FormColumns::InListColumn(list));
@@ -940,9 +1005,9 @@ void ShojiWindow::RefreshAccounts()
             help.Capitalize();
             help << "\n\n";
         }
-        help << B_TRANSLATE("Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile. "
-            "A name alone (a GitHub, X or Bluesky name) is added with the item of the context menu.\n"
-            "Double-click an account to open its page; Delete removes it from the person (its file stays).");
+        help << B_TRANSLATE("Double-click the empty part (or press +) and type an account: @alice@mastodon.social, alice.bsky.social, @alice:matrix.org or the address of a profile "
+            "(x.com/alice). A name alone (on GitHub, X or Bluesky) is added with New in the context menu.\n"
+            "Double-click an account to open its page, click the selected one again to change its handle; Delete removes it from the person (its file stays).");
         shoji::SetFieldHelp(list, help.String());
         BString labelName("accounts:label");
         shoji::SetFieldHelp(fEntityView->GetView()->FindView(labelName.String()), help.String());

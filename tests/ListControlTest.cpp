@@ -5,7 +5,8 @@
 
 // The list of values with inline editing (ShojiListControl): add, change and remove a value, what is kept and what is taken back, and the messages to the window. The
 // control is driven by its messages (the mouse and keys of the list only send them). Build and run on Haiku, in a session with a desktop:
-//   g++ -std=c++20 -Isrc/app -I/boot/home/config/non-packaged/develop/headers tests/ListControlTest.cpp src/app/ShojiListControl.cpp -o /tmp/list-test -lbe && /tmp/list-test [screenshot]
+//   g++ -std=c++20 -Isrc/app -I/boot/home/config/non-packaged/develop/headers -I/boot/system/develop/headers/private/interface tests/ListControlTest.cpp src/app/ShojiListControl.cpp
+//       src/templates/FormColumns.cpp -o /tmp/list-test -lbe -llocalestub && /tmp/list-test [screenshot]      (one command)
 // With an argument, a window with the list stays for a moment in the state "a value is being edited", for a screenshot (/tmp/list-test.png).
 
 #include "ShojiListControl.h"
@@ -20,6 +21,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
+#include <string.h>
+
+#include "ShojiAddress.h"
 
 static int sFailures = 0;
 static int sChecks = 0;
@@ -195,6 +199,32 @@ int main(int argc, char** argv)
         snooze(4000000);
         system("screenshot -s -f png /tmp/list-test.png");
         window->Lock();
+    }
+
+    // open: a value that is an address can be opened (a double click, Open in the menu), a word cannot; the addresses are told as people write them
+    {
+        window->list->SetListText("https://sen-labs.org,word,www.haiku-os.org,mailto:a@b.org,0000-0003-1384-8775");
+        CHECK(window->list->CanOpen(0) && !window->list->CanOpen(1) && window->list->CanOpen(2) && window->list->CanOpen(3) && !window->list->CanOpen(4));
+        CHECK(!window->list->CanOpen(9));
+        BString link;
+        CHECK(shoji::AddressOf(" www.haiku-os.org ", &link) && link == "https://www.haiku-os.org");
+        CHECK(!shoji::AddressOf("x.com/alice", &link) && !shoji::AddressOf("two words", &link) && !shoji::AddressOf("", &link));
+    }
+
+    // a click on the selected value that no second click follows (the list sends it when the time of a double click is over): the value is edited if it is still the one that is
+    // selected
+    {
+        window->list->SetListText("one,two");
+        window->Values()->Select(1);
+        BMessage slow(ShojiListControl::kSlowClickEdit);
+        slow.AddInt32("index", 0);
+        window->list->MessageReceived(&slow);
+        CHECK(window->Editor()->IsHidden());
+        slow.ReplaceInt32("index", 1);
+        window->list->MessageReceived(&slow);
+        CHECK(!window->Editor()->IsHidden() && strcmp(window->Editor()->Text(), "two") == 0);
+        window->Type("", false);
+        CHECK(window->list->ListText() == "one,two");
     }
 
     window->Quit();

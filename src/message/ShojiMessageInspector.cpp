@@ -12,12 +12,15 @@
 #include <ListItem.h>
 #include <Menu.h>
 #include <MenuItem.h>
+#include <MessageRunner.h>
 #include <OutlineListView.h>
 #include <Path.h>
 #include <PopUpMenu.h>
+#include <Roster.h>
 #include <ScrollView.h>
 #include <StringView.h>
 #include <TextView.h>
+#include <Url.h>
 #include <Window.h>
 
 #include <algorithm>
@@ -28,6 +31,8 @@
 
 #include <sen/SenMessagePath.h>
 #include <sen/SenSettingsForm.h>
+
+#include "../app/ShojiAddress.h"
 #include <Catalog.h>
 
 #undef B_TRANSLATION_CONTEXT
@@ -361,14 +366,43 @@ private:
 
 // ---- the list: the mouse and the keys
 
+/**
+ * The mouse, the keys and the context menu are those of the lists of Shoji (ShojiListControl): a click selects a row, a double click opens it (CanOpen: a nested message is
+ * expanded or collapsed, a reference is opened, a text that is an address goes to the browser), a click on the selected row that no second click follows edits it; Enter edits,
+ * Delete removes. The context menu has New…, Open, Edit and Delete (New is disabled: the inspector does not add fields) and the items to copy.
+ */
 class InspectorList : public BOutlineListView {
 public:
     InspectorList()
         :
         BOutlineListView("inspector rows", B_SINGLE_SELECTION_LIST),
         fEditable(true),
-        fHeader(NULL)
+        fHeader(NULL),
+        fEditRunner(NULL)
     {
+    }
+
+    virtual ~InspectorList()
+    {
+        delete fEditRunner;
+    }
+
+    void CancelPendingEdit()
+    {
+        delete fEditRunner;
+        fEditRunner = NULL;
+    }
+
+    /** whether a row can be opened (see above) */
+    static bool CanOpen(RowItem* item)
+    {
+        if (item == NULL)
+            return false;
+        const Row& row = item->GetRow();
+        if (row.leaf.type == B_MESSAGE_TYPE || row.leaf.type == B_REF_TYPE)
+            return true;
+        BString link;
+        return row.leaf.type == B_STRING_TYPE && shoji::AddressOf(row.text.c_str(), &link);
     }
 
     void SetEditable(bool editable) { fEditable = editable; }
@@ -388,9 +422,12 @@ public:
         BMessage* message = Window() != NULL ? Window()->CurrentMessage() : NULL;
         const int32 buttons = message != NULL ? message->GetInt32("buttons", 0) : 0;
         const int32 clicks = message != NULL ? message->GetInt32("clicks", 1) : 1;
+        const int32 index = IndexOf(where);
+        // (the row was selected before this click: a click on it alone edits it, once the time of a double click is over)
+        const bool wasSelected = index >= 0 && IsItemSelected(index) && IsFocus();
+        CancelPendingEdit();
         MakeFocus(true);
 
-        const int32 index = IndexOf(where);
         if ((buttons & B_SECONDARY_MOUSE_BUTTON) != 0) {
             if (index >= 0)
                 Select(index);
@@ -398,13 +435,27 @@ public:
             return;
         }
         BOutlineListView::MouseDown(where);
-        // (a double click on a value that can be edited: edit it; the latch of a message is its own click)
-        if (clicks >= 2 && index >= 0 && fOwner.IsValid() && where.x > TypeLeft(Bounds().Width()))
-            fOwner.SendMessage(ShojiMessageInspector::kEdit);
+        // (the latch of a message is its own click: it is not part of the row that a click selects or opens)
+        const bool onLatch = index >= 0 && where.x < LatchRect(ItemFrame(index), ItemAt(index)->OutlineLevel()).right;
+        if (index < 0 || onLatch || !fOwner.IsValid())
+            return;
+        if (clicks >= 2) {
+            fOwner.SendMessage(ShojiMessageInspector::kOpen);
+            return;
+        }
+        RowItem* item = dynamic_cast<RowItem*>(ItemAt(index));
+        if (wasSelected && fEditable && item != NULL && item->GetRow().editable && CurrentSelection() == index) {
+            bigtime_t interval = 500000;
+            get_click_speed(&interval);
+            BMessage edit(ShojiMessageInspector::kSlowClickEdit);
+            edit.AddInt32("index", index);
+            fEditRunner = new BMessageRunner(fOwner, &edit, interval + 50000, 1);
+        }
     }
 
     virtual void KeyDown(const char* bytes, int32 numBytes)
     {
+        CancelPendingEdit();
         if (numBytes == 1 && fOwner.IsValid() && CurrentSelection() >= 0) {
             switch (bytes[0]) {
                 case B_ENTER:
@@ -437,20 +488,27 @@ private:
         RowItem* item = dynamic_cast<RowItem*>(ItemAt(CurrentSelection()));
         const bool selected = item != NULL;
         BPopUpMenu* menu = new BPopUpMenu("row", false, false);
+        // (the items of every list of Shoji, in the same order; the inspector shows the fields that a message has and adds none)
+        BMenuItem* add = new BMenuItem(B_TRANSLATE("New" B_UTF8_ELLIPSIS), NULL);
+        add->SetEnabled(false);
+        BMenuItem* open = new BMenuItem(B_TRANSLATE("Open"), new BMessage(ShojiMessageInspector::kOpen));
+        open->SetEnabled(CanOpen(item));
         BMenuItem* edit = new BMenuItem(B_TRANSLATE("Edit"), new BMessage(ShojiMessageInspector::kEdit));
         edit->SetEnabled(fEditable && selected && item->GetRow().editable);
+        BMenuItem* remove = new BMenuItem(B_TRANSLATE("Delete"), new BMessage(ShojiMessageInspector::kRemove));
+        remove->SetEnabled(fEditable && selected && item->GetRow().leaf.addressable);
         BMenuItem* copyPath = new BMenuItem(B_TRANSLATE("Copy path key"), new BMessage(ShojiMessageInspector::kCopyPath));
         copyPath->SetEnabled(selected && item->GetRow().leaf.addressable);
         BMenuItem* copyValue = new BMenuItem(B_TRANSLATE("Copy value"), new BMessage(ShojiMessageInspector::kCopyValue));
         copyValue->SetEnabled(selected);
-        BMenuItem* remove = new BMenuItem(B_TRANSLATE("Delete"), new BMessage(ShojiMessageInspector::kRemove));
-        remove->SetEnabled(fEditable && selected && item->GetRow().leaf.addressable);
+        menu->AddItem(add);
+        menu->AddSeparatorItem();
+        menu->AddItem(open);
         menu->AddItem(edit);
+        menu->AddItem(remove);
         menu->AddSeparatorItem();
         menu->AddItem(copyPath);
         menu->AddItem(copyValue);
-        menu->AddSeparatorItem();
-        menu->AddItem(remove);
         menu->SetTargetForItems(fOwner);
         // (asynchronous: the looper deletes the menu when it is closed)
         menu->Go(screenWhere, true, true, true);
@@ -459,6 +517,7 @@ private:
     BMessenger  fOwner;
     bool        fEditable;
     BView*      fHeader;
+    BMessageRunner* fEditRunner;
 };
 
 
@@ -721,6 +780,34 @@ void ShojiMessageInspector::_ShowStatus()
 
 
 // Enter or a double click: a bool is toggled, any other value that a text stands for gets the field over it.
+// A row is opened: a nested message is expanded or collapsed, a reference is opened (as a double click in Akita), a text that is an address goes to the browser.
+void ShojiMessageInspector::_OpenSelected()
+{
+    const int32 visible = fList->CurrentSelection();
+    RowItem* item = dynamic_cast<RowItem*>(fList->ItemAt(visible));
+    if (!InspectorList::CanOpen(item))
+        return;
+    const Row& r = item->GetRow();
+    if (r.leaf.type == B_MESSAGE_TYPE) {
+        if (item->IsExpanded())
+            fList->Collapse(item);
+        else
+            fList->Expand(item);
+        return;
+    }
+    if (r.leaf.type == B_REF_TYPE) {
+        detail::Located located;
+        entry_ref ref;
+        if (r.leaf.addressable && detail::Locate(fWorking, r.leaf.path, &located) == B_OK
+                && located.container.FindRef(located.step.name.c_str(), (int32)located.step.index, &ref) == B_OK)
+            be_roster->Launch(&ref);
+        return;
+    }
+    BString link;
+    if (shoji::AddressOf(r.text.c_str(), &link))
+        BUrl(link.String(), true).OpenWithPreferredApplication();
+}
+
 void ShojiMessageInspector::_EditSelected()
 {
     const int32 row = _SelectedRow();
@@ -864,6 +951,14 @@ void ShojiMessageInspector::MessageReceived(BMessage* message)
     switch (message->what) {
         case kEdit:
             _EditSelected();
+            break;
+        case kOpen:
+            _OpenSelected();
+            break;
+        case kSlowClickEdit:
+            // (a click on the selected row that no second click followed: it is edited if it is still the one that is selected)
+            if (message->GetInt32("index", -1) == fList->CurrentSelection() && fEditing < 0)
+                _EditSelected();
             break;
         case kEditorKept:
             _EndEdit(true);
