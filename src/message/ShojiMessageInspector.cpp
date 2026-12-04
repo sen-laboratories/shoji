@@ -476,15 +476,10 @@ public:
     virtual void KeyDown(const char* bytes, int32 numBytes)
     {
         CancelPendingEdit();
-        // (Command-E edits, as Edit name in Tracker, and Control-E, the alternate shortcut: Control-E is the byte 0x05, the key that was pressed is in raw_char)
+        // (Command-E is the shortcut of the window, see above; a key with Control is no key of the list)
         BMessage* event = Window() != NULL ? Window()->CurrentMessage() : NULL;
         const int32 mods = event != NULL ? event->GetInt32("modifiers", modifiers()) : modifiers();
-        const int32 raw = event != NULL ? event->GetInt32("raw_char", 0) : 0;
         const bool shortcut = (mods & (B_COMMAND_KEY | B_CONTROL_KEY)) != 0;
-        if (numBytes == 1 && shortcut && (raw == 'e' || raw == 'E' || bytes[0] == 'e' || bytes[0] == 'E') && fOwner.IsValid() && CurrentSelection() >= 0) {
-            fOwner.SendMessage(ShojiMessageInspector::kEdit);
-            return;
-        }
         if (numBytes == 1 && fOwner.IsValid() && CurrentSelection() >= 0 && !shortcut) {
             switch (bytes[0]) {
                 case B_ENTER:

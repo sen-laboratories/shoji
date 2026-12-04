@@ -287,14 +287,12 @@ public:
     virtual void KeyDown(const char* bytes, int32 numBytes)
     {
         CancelPendingEdit();
-        // (Command-E edits, as Edit name in Tracker, and Control-E, the alternate shortcut; Space edits, too. Control-E is the byte 0x05, which is also Insert: the key
-        // that was pressed (raw_char) and the modifiers of the event tell them apart)
+        // (Space edits; Command-E is the shortcut of the window, see above. A key with Control is no key of the list: Control-E is the byte 0x05, the same as Insert,
+        // and must not add a value)
         BMessage* event = Window() != NULL ? Window()->CurrentMessage() : NULL;
         const int32 mods = event != NULL ? event->GetInt32("modifiers", modifiers()) : modifiers();
-        const int32 raw = event != NULL ? event->GetInt32("raw_char", 0) : 0;
         const bool shortcut = (mods & (B_COMMAND_KEY | B_CONTROL_KEY)) != 0;
-        const bool keyE = raw == 'e' || raw == 'E' || bytes[0] == 'e' || bytes[0] == 'E';
-        if (fEditable && numBytes == 1 && CurrentSelection() >= 0 && ((shortcut && keyE) || (!shortcut && bytes[0] == B_SPACE))) {
+        if (fEditable && numBytes == 1 && CurrentSelection() >= 0 && !shortcut && bytes[0] == B_SPACE) {
             fControl.SendMessage(ShojiListControl::kEditValue);
             return;
         }
