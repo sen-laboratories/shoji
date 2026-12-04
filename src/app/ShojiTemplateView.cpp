@@ -30,6 +30,7 @@
 #include "ShojiDateTimeControl.h"
 #include "ShojiDurationControl.h"
 #include "ShojiListControl.h"
+#include "../templates/FormColumns.h"
 #include "../templates/entity/x-vnd.sen-labs.entity.place/PlaceMapView.h"
 
 /*
@@ -189,6 +190,9 @@ static BView* UpgradeToList(BView* view, const ShojiAttribute& attr, std::map<BG
             return view;
         }
         layout->AddView(index, list);
+        // (a list in the column of lists fills its share of the height)
+        if (FormColumns::InListColumn(list))
+            list->SetFillsHeight(true);
     }
     delete field;
     return list;
@@ -286,9 +290,9 @@ static BView* UpgradeToDate(BView* view, const ShojiAttribute& attr, const char*
 
 // The label of a field that links somewhere (the homepage, the location) is a link: the label view of the first column is replaced, in its place, by one that is shown and
 // acts as a link while the field has a text (see ShojiLinkLabel). A template that has a label of another kind is left alone.
-static void UpgradeToLink(BView* view, const ShojiAttribute& attr, std::map<BGridLayout*, FormRows>& forms)
+static void UpgradeToLink(BView* view, const ShojiAttribute& attr, const char* mimeType, std::map<BGridLayout*, FormRows>& forms)
 {
-    if (shoji::LinkKindOf(attr.name.String()) == shoji::kNoLink)
+    if (shoji::LinkKindOf(attr.name.String(), mimeType) == shoji::kNoLink)
         return;
     BView* parent = view->Parent();
     BGridLayout* grid = parent != NULL ? dynamic_cast<BGridLayout*>(parent->GetLayout()) : NULL;
@@ -314,6 +318,25 @@ static void UpgradeToLink(BView* view, const ShojiAttribute& attr, std::map<BGri
     rows.labels[row] = link;
 }
 
+// The label of a field: in a grid form the view of the first column of its row (a link label too), else the view named <attribute>:label (the label above a list).
+static BView* LabelOf(BView* view, const ShojiAttribute& attr, std::map<BGridLayout*, FormRows>& forms)
+{
+    BView* parent = view->Parent();
+    BGridLayout* grid = parent != NULL ? dynamic_cast<BGridLayout*>(parent->GetLayout()) : NULL;
+    if (grid != NULL && forms.find(grid) != forms.end()) {
+        const FormRows& rows = forms[grid];
+        auto found = rows.rowOfField.find(view);
+        if (found != rows.rowOfField.end() && found->second < (int32) rows.labels.size())
+            return rows.labels[found->second];
+    }
+    BString name(attr.name);
+    name << ":label";
+    BView* root = view;
+    while (root->Parent() != NULL)
+        root = root->Parent();
+    return root->FindView(name.String());
+}
+
 // controls are named after the attributes they show, the others of the template are left alone.
 status_t ShojiTemplateView::Populate(const ShojiAttributeList& attrs, const BMessage* values)
 {
@@ -331,7 +354,10 @@ status_t ShojiTemplateView::Populate(const ShojiAttributeList& attrs, const BMes
             view = UpgradeToDate(view, attr, text.String(), forms);
         }
         if (!attr.list.isList)
-            UpgradeToLink(view, attr, forms);
+            UpgradeToLink(view, attr, fMimeType.String(), forms);
+        // what the attribute is (its description in the ontology): the help of the field and of its label
+        shoji::SetFieldHelp(view, attr.description.String());
+        shoji::SetFieldHelp(LabelOf(view, attr, forms), attr.description.String());
         if (!shoji::SetControlValue(view, text.String()))
             continue;
 
@@ -372,6 +398,9 @@ status_t ShojiTemplateView::Populate(const ShojiAttributeList& attrs, const BMes
     // the map of a place (the template of a place has one) shows where it is
     if (PlaceMapView* map = dynamic_cast<PlaceMapView*>(fView->FindView(PlaceMapView::ViewName())))
         map->SetPlace(values);
+
+    // a form of two columns: equally wide, the lists as high as the fields
+    FormColumns::Balance(fView);
 
     return B_OK;
 }

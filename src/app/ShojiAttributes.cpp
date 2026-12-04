@@ -9,6 +9,7 @@
 #include <InterfaceDefs.h>
 #include <TextControl.h>
 #include <TextView.h>
+#include <ToolTip.h>
 #include <fs_attr.h>
 
 #include <cerrno>
@@ -19,8 +20,10 @@
 #include <cstring>
 #include <ctime>
 #include <limits>
+#include <map>
 #include <type_traits>
 
+#include <sen/SenAttrValues.h>
 #include <sen/SenRecurrence.h>
 #include <sen/SenTimeAttributes.h>
 
@@ -103,6 +106,7 @@ void AttributesFromMimeInfo(const BMessage& attrInfo, ShojiAttributeList* attrs)
         attr.editable = false;
         attrInfo.FindBool("attr:editable", i, &attr.editable);
         attr.list = sen::ListConfigAt(attrInfo, i);
+        attr.description = sen::DescriptionAt(attrInfo, i);
 
         attrs->push_back(attr);
     }
@@ -498,6 +502,32 @@ status_t RestoreAttribute(BNode& node, const char* name, const ShojiAttributeSna
 
 // --- controls
 
+namespace {
+// the text fields whose values stand for something else that is stored (the service of an account: Bluesky for https://bsky.app)
+std::map<BView*, sen::attrvalues::Values> sStoredForms;
+}
+
+void SetStoredForms(BView* view, const sen::attrvalues::Values& values)
+{
+    if (view == NULL)
+        return;
+    if (!sen::attrvalues::HasStoredForms(values)) {
+        sStoredForms.erase(view);
+        return;
+    }
+    // (what the field shows now is what the file has: it is shown in its own form)
+    BString stored;
+    const bool had = GetControlValue(view, &stored);
+    sStoredForms[view] = values;
+    if (had)
+        SetControlValue(view, stored.String());
+}
+
+void ForgetStoredForms(BView* view)
+{
+    sStoredForms.erase(view);
+}
+
 bool GetControlValue(BView* view, BString* text)
 {
     if (ShojiListControl* list = dynamic_cast<ShojiListControl*>(view)) {
@@ -509,7 +539,12 @@ bool GetControlValue(BView* view, BString* text)
         return true;
     }
     if (BTextControl* textControl = dynamic_cast<BTextControl*>(view)) {
-        text->SetTo(textControl->Text());
+        std::map<BView*, sen::attrvalues::Values>::const_iterator forms = sStoredForms.find(view);
+        BString typed(textControl->Text());
+        if (forms != sStoredForms.end())
+            text->SetTo(sen::attrvalues::StoredText(forms->second, typed.Trim().String()).c_str());
+        else
+            text->SetTo(textControl->Text());
         return true;
     }
     if (BCheckBox* checkBox = dynamic_cast<BCheckBox*>(view)) {
@@ -541,9 +576,14 @@ bool SetControlValue(BView* view, const char* text)
         return true;
     }
     if (BTextControl* textControl = dynamic_cast<BTextControl*>(view)) {
+        // (a stored form is shown as its value: Bluesky)
+        std::string shown(text != NULL ? text : "");
+        std::map<BView*, sen::attrvalues::Values>::const_iterator forms = sStoredForms.find(view);
+        if (forms != sStoredForms.end())
+            shown = sen::attrvalues::ShownText(forms->second, shown.c_str());
         // leave the caret alone if there is nothing to change
-        if (strcmp(textControl->Text(), text) != 0)
-            textControl->SetText(text);
+        if (strcmp(textControl->Text(), shown.c_str()) != 0)
+            textControl->SetText(shown.c_str());
         return true;
     }
     if (BCheckBox* checkBox = dynamic_cast<BCheckBox*>(view)) {
@@ -590,6 +630,24 @@ void SetControlEditable(BControl* control, bool editable)
     view->SetViewColor(background);
     view->SetLowColor(background);
     view->Invalidate();
+}
+
+void SetFieldHelp(BView* view, const char* help)
+{
+    if (view == NULL || help == NULL || help[0] == '\0')
+        return;
+    BString own;
+    if (BTextToolTip* tip = dynamic_cast<BTextToolTip*>(view->ToolTip()))
+        own = tip->Text();
+    if (own.IsEmpty() || own == help)
+        view->SetToolTip(help);
+    else if (own.FindFirst(help) < 0) {
+        BString text(help);
+        text << "\n\n" << own;
+        view->SetToolTip(text.String());
+    }
+    for (int32 i = 0; BView* child = view->ChildAt(i); i++)
+        SetFieldHelp(child, help);
 }
 
 }   // namespace shoji

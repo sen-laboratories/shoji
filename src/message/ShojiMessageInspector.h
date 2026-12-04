@@ -27,8 +27,9 @@ class ValueEditor;
  * The inspector for any BMessage (docs/spec-settings-and-message-template.md in sento, section 5, variant B): every value of the message in one outline, a row for each, with
  * its name, its type and its value. A nested message is a row with the rows of its fields below it (it can be collapsed), an array has a row for each value. All types are shown: those
  * that no text stands for (raw data, references, messengers, pointers) with what can be said of them. What a text can stand for (SenMessagePath.h: strings, numbers, bool,
- * time, point, rectangle, colour) is edited in the row: Enter or a double click puts a field over the value, Enter keeps it, Escape takes it back, a bool is toggled; a row can be removed
- * (Delete). The context menu copies the path key or the value.
+ * time, point, rectangle, colour) is edited in the row as in the lists of Shoji: Enter, Edit in the context menu or a click on the selected row (that no second click follows) puts a field
+ * over the value, Enter keeps it, Escape takes it back, a bool is toggled; a double click opens a row (a nested message is expanded or collapsed, a reference or an address is
+ * opened); a row can be removed (Delete). The context menu has the items of every list (New…, which is disabled here, Open, Edit, Delete) and copies the path key or the value.
  *
  * It does what ShojiMessageView does with the data: a working copy, kChanged (path, value, settings) and kRefused to the target (SenSettingsForm.h), nothing stored here. Where the
  * form shows a message as a person would set it, this shows it as it is, which is what a developer (or a message file of something else) needs.
@@ -43,7 +44,9 @@ public:
         kRemove         = 'IErm',
         kCopyPath       = 'IEcp',
         kCopyValue      = 'IEcv',
-        kSelected       = 'IEse'
+        kSelected       = 'IEse',
+        kOpen           = 'IEop',
+        kSlowClickEdit  = 'IEsc'
     };
 
                             ShojiMessageInspector(const char* name = "message inspector");
@@ -85,6 +88,7 @@ public:
 private:
     void                    _Rebuild();
     void                    _EditSelected();
+    void                    _OpenSelected();
     void                    _EndEdit(bool keep);
     void                    _ShowStatus();
     void                    _Changed(const std::string& path, const std::string& value);

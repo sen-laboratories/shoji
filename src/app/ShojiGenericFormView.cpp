@@ -66,6 +66,8 @@ status_t ShojiGenericFormView::Populate(const ShojiAttributeList& attrs, const B
         values->FindString(attr.name.String(), &text);
 
         BControl* control = CreateDataControl(attr, text.String());
+        // what the attribute is (its description in the ontology): the help of the field
+        shoji::SetFieldHelp(control, attr.description.String());
         if (ShojiListControl* list = dynamic_cast<ShojiListControl*>(control)) {
             // the label on top of the left column, the list across the right one
             BStringView* label = new BStringView("label", attr.label.String());
@@ -94,7 +96,7 @@ status_t ShojiGenericFormView::Populate(const ShojiAttributeList& attrs, const B
             textControl->TextView()->SetExplicitMinSize(BSize(be_plain_font->StringWidth("M") * 20, B_SIZE_UNSET));
             textControl->TextView()->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
             if (shoji::LinkKindOf(attr.name.String()) != shoji::kNoLink)
-                layout->AddView(new ShojiLinkLabel(attr.name.String(), attr.label.String()), 0, row);		// (a link while the field has a text: the type opens in FileTypes)
+                layout->AddView(new ShojiLinkLabel(attr.name.String(), attr.label.String(), false), 0, row);		// (a link while the field has a text: the type opens in FileTypes)
             else
                 layout->AddItem(textControl->CreateLabelLayoutItem(), 0, row);
             layout->AddItem(textControl->CreateTextViewLayoutItem(), 1, row);

@@ -15,12 +15,18 @@ enum LinkKind {
     kNoLink,
     kWebLink,       ///< the text is an address: it opens in the web browser of the user
     kMailLink,      ///< the text is an e-mail address: a new message to it is started in the mail program of the user
-    kPlaceLink,     ///< the text is the name of a place: the enricher of places looks it up, makes the place and relates the file to it
-    kTypeLink       ///< the text is a MIME type (the semantic type, META:TYPE): it is shown in the FileTypes preferences
+    kPlaceLink,     ///< the text is the name of a place: the enricher of places looks it up (once), makes the place and relates the file to it; the place opens in a window of Shoji
+    kTypeLink,      ///< the text is a MIME type (the semantic type, META:TYPE): it is shown in the FileTypes preferences
+    kOrcidLink,     ///< the text is an ORCID iD (0000-0002-1825-0097, or its address): the page of the researcher at orcid.org opens in the web browser
+    kOrganizationLink   ///< the text is the name of an organization (the company of a person): its entity (an Organization or an Institution) in the same Library as the file opens in a
+                        ///< window of Shoji; a link only while there is one
 };
 
-/** The attributes that have a link label (a later version can read this from the ontology). */
-LinkKind LinkKindOf(const char* attribute);
+/**
+ * The attributes that have a link label (a later version can read this from the ontology): the same ones in every form, so that a homepage, an e-mail address, a place and a type are
+ * followed in the same way wherever they stand. @p mimeType is the type that the form is for, if it is known: the city of a place is the place itself and no link to one.
+ */
+LinkKind LinkKindOf(const char* attribute, const char* mimeType = NULL);
 
 /**
  * What a click on the label of @p attribute does for the text of its field; @p file is the file that the form shows. For a place that was looked up before, the place is opened; if it has to be
@@ -30,6 +36,12 @@ status_t OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* 
 
 /** Opens the place that @p file was linked to for @p text in a window of its own; false if there is none (yet). */
 bool OpenLinkedPlace(const entry_ref& file, const char* text);
+
+/**
+ * The Organization (or Institution) named @p name in the same Library as @p file: its file name or its name (foaf:name) is the text. The Library of a file is the deepest Library of a
+ * context that holds it (the Library of a context can be inside the default one); a file in no Library finds the organizations in its own folder. Files in the Trash do not count.
+ */
+bool FindOrganization(const entry_ref& file, const char* name, entry_ref* organization);
 
 /** Whether @p attribute holds relations (a change of it can mean that a place was linked). */
 bool IsRelationAttribute(const char* attribute);
@@ -45,7 +57,8 @@ class ShojiLinkLabel : public BView {
     public:
         enum { kClicked = 'SJlk' };
 
-                            ShojiLinkLabel(const char* attribute, const char* text);
+                            /** @param rightAligned the label ends at the field (the templates, whose labels are all right-aligned); else it starts at the left edge (the generated form) */
+                            ShojiLinkLabel(const char* attribute, const char* text, bool rightAligned = true);
 
         virtual void        AttachedToWindow();
         virtual void        Draw(BRect updateRect);
@@ -56,12 +69,20 @@ class ShojiLinkLabel : public BView {
         virtual BSize       MaxSize();
         virtual BSize       PreferredSize();
 
+        /** the file that the form shows (a link that depends on other files, the organization, looks for them from there) */
+        void                SetFile(const entry_ref& file) { fFile = file; fCheckedText = ""; fCheckedFound = false; }
+
     private:
-        /** whether the field has a text that can be followed */
+        /** whether the field has a text that can be followed (for an organization: whether there is one of that name) */
         bool                _Active();
 
         BString             fAttribute;
         BString             fText;
         bool                fHover;
         bool                fWasActive;
+        bool                fRightAligned;
+        shoji::LinkKind     fKind;
+        entry_ref           fFile;
+        BString             fCheckedText;   // the text that the organization was looked for last (a query per change of the text, not per pulse)
+        bool                fCheckedFound;
 };

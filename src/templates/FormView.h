@@ -22,6 +22,8 @@ class FormView : public BGridView {
         static BArchivable* Instantiate(BMessage* archive);
 
         BTextControl*   AddField(const char* attribute, const char* label);
+        /** a row with a view of any kind in place of the text field (the accounts of a person): the view is named @p name, which is how Shoji finds it */
+        void            AddView(const char* label, BView* view);
         /** nothing to do now that the grid sets the widths, kept so that a template says where it ends */
         void            Finish();
 

@@ -29,8 +29,11 @@ ShojiDateControl::ShojiDateControl(const char* name, BMessage* message)
     fSkipSeparator(false),
     fUnsettable(false),
     fUnset(false),
-    fPending(false)
+    fPending(false),
+    fSize(B_SIZE_UNSET, B_SIZE_UNSET)
 {
+    // (it draws its border and arrows at its right edge: if the layout ever changes its width, all of it is drawn again, not only the strip that was added)
+    SetFlags(Flags() | B_FULL_UPDATE_ON_RESIZE);
     // the short date format of the locale: the order and the separator as configured; the year with all its digits
     BString pattern;
     if (fFormat.GetDateFormat(B_SHORT_DATE_FORMAT, pattern) == B_OK && pattern.FindFirst("yy") >= 0 && pattern.FindFirst("yyy") < 0) {
@@ -51,12 +54,32 @@ void ShojiDateControl::AttachedToWindow()
     if (fHasDate)
         SetDate(fYear, fMonth, fDay);
     // as wide as the date needs: it is no field to stretch. The sections are equally wide, and the year has four digits (the arrows sit at the right).
-    BSize size = PreferredSize();
+    BSize size = BPrivate::DateEdit::PreferredSize();
     const float wanted = 3 * (StringWidth("0000") + 6) + 2 * SeparatorWidth() + 24;
     if (size.width < wanted)
         size.width = wanted;
+    fSize = size;
     SetExplicitMinSize(size);
     SetExplicitMaxSize(size);
+    InvalidateLayout();
+}
+
+
+BSize ShojiDateControl::MinSize()
+{
+    return fSize.IsWidthSet() ? fSize : BPrivate::DateEdit::MinSize();
+}
+
+
+BSize ShojiDateControl::MaxSize()
+{
+    return fSize.IsWidthSet() ? fSize : BPrivate::DateEdit::MaxSize();
+}
+
+
+BSize ShojiDateControl::PreferredSize()
+{
+    return fSize.IsWidthSet() ? fSize : BPrivate::DateEdit::PreferredSize();
 }
 
 

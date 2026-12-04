@@ -12,7 +12,10 @@
 #include <Messenger.h>
 #include <MimeType.h>
 #include <Node.h>
+#include <Path.h>
+#include <Query.h>
 #include <Roster.h>
+#include <Volume.h>
 #include <TextControl.h>
 #include <Url.h>
 #include <Window.h>
@@ -21,9 +24,16 @@
 #include <sen/Sen.h>
 #include <sen/SenAttributes.h>
 #include <sen/SenMessages.h>
+#include <sen/SenContexts.h>
+#include <sen/SenLibrary.h>
+#include <sen/SenOntoPeople.h>
 #include <sen/SenOntoSpatial.h>
+#include <sen/SenTrash.h>
 
+#include <ctype.h>
 #include <string.h>
+#include <string>
+#include <vector>
 #include <Catalog.h>
 
 #undef B_TRANSLATION_CONTEXT
@@ -83,17 +93,123 @@ FindLinkedPlace(const entry_ref& file, const BString& text, entry_ref* place)
 
 
 LinkKind
-LinkKindOf(const char* attribute)
+LinkKindOf(const char* attribute, const char* mimeType)
 {
-    if (strcmp(attribute, "foaf:homepage") == 0 || strcmp(attribute, "schema:url") == 0 || strcmp(attribute, "SEN:meetingUrl") == 0)
+    if (strcmp(attribute, "foaf:homepage") == 0 || strcmp(attribute, "foaf:accountServiceHomepage") == 0 || strcmp(attribute, "foaf:accountProfilePage") == 0 || strcmp(attribute, "schema:url") == 0 || strcmp(attribute, "schema:contentUrl") == 0 || strcmp(attribute, "SEN:meetingUrl") == 0)
         return kWebLink;
     if (strcmp(attribute, "foaf:mbox") == 0)
         return kMailLink;
     if (strcmp(attribute, "schema:homeLocation") == 0 || strcmp(attribute, "schema:location") == 0)
         return kPlaceLink;
+    // the city of a person, an institution or anything else that is somewhere is a place of its own; the city of a place is the data of that place
+    if (strcmp(attribute, "schema:addressLocality") == 0 && (mimeType == NULL || (strcmp(mimeType, "entity/x-vnd.sen-labs.entity.place") != 0
+            && strcmp(mimeType, "entity/x-vnd.sen-labs.entity.location") != 0)))
+        return kPlaceLink;
     if (strcmp(attribute, sen::attr::kType) == 0)
         return kTypeLink;
+    if (strcmp(attribute, sen::onto::people::attr::kOrcid) == 0)
+        return kOrcidLink;
+    if (strcmp(attribute, sen::onto::people::attr::kWorksFor) == 0)
+        return kOrganizationLink;
     return kNoLink;
+}
+
+
+// The ORCID iD in a text: the bare iD (0000-0002-1825-0097) or the address of its page (https://orcid.org/0000-0002-1825-0097); four groups of four digits, the last character may be X
+// (its check digit). False if the text is no ORCID iD.
+static bool
+OrcidOf(BString text, BString* orcid)
+{
+    text.Trim();
+    const int32 host = text.IFindFirst("orcid.org/");
+    if (host >= 0)
+        text.Remove(0, host + 10);
+    text.RemoveAll("/");
+    text.ToUpper();
+    if (text.Length() != 19)
+        return false;
+    for (int32 i = 0; i < 19; i++) {
+        const char c = text[i];
+        const bool dash = i == 4 || i == 9 || i == 14;
+        if (dash ? c != '-' : !(isdigit((unsigned char)c) || (i == 18 && c == 'X')))
+            return false;
+    }
+    *orcid = text;
+    return true;
+}
+
+
+// a text as the value of a query: the characters that the query language reads otherwise are escaped (a name with a quote or a wildcard in it is matched as it is written)
+static BString
+QueryValue(const char* text)
+{
+    BString value;
+    for (const char* c = text; *c != '\0'; c++) {
+        if (strchr("\"\\*?[]'", *c) != NULL)
+            value << '\\';
+        value << *c;
+    }
+    return value;
+}
+
+
+// The Library that a path is in: the deepest Library of a context that holds it (the Library of a context may be inside the default one, ~/Library/<context>), "" if none does.
+static BString
+LibraryOfPath(const char* path)
+{
+    std::vector<std::string> contexts;
+    std::string current;
+    sen::contexts::List(&contexts, &current);
+    BString deepest;
+    for (const std::string& context : contexts) {
+        BString library;
+        if (sen::library::PathFor(NULL, &library, context.c_str(), false) != B_OK || library.IsEmpty())
+            continue;
+        BString prefix(library);
+        if (!prefix.EndsWith("/"))
+            prefix << "/";
+        if (strncmp(path, prefix.String(), prefix.Length()) == 0 && library.Length() > deepest.Length())
+            deepest = library;
+    }
+    return deepest;
+}
+
+
+bool
+FindOrganization(const entry_ref& file, const char* name, entry_ref* organization)
+{
+    BString text(name);
+    text.Trim();
+    BPath filePath(&file);
+    if (text.IsEmpty() || filePath.InitCheck() != B_OK)
+        return false;
+    const BString library = LibraryOfPath(filePath.Path());
+    BPath fileFolder;
+    filePath.GetParent(&fileFolder);
+
+    // (the types first: BEOS:TYPE is indexed, the name of an organization is not)
+    const BString value = QueryValue(text.String());
+    BString predicate;
+    predicate << "(((BEOS:TYPE==\"" << sen::onto::people::mime::kOrganization << "\")||(BEOS:TYPE==\"" << sen::onto::people::mime::kInstitution << "\"))"
+        << "&&((foaf:name==\"" << value << "\")||(name==\"" << value << "\")))";
+    BVolume volume(file.device);
+    BQuery query;
+    if (query.SetVolume(&volume) != B_OK || query.SetPredicate(predicate.String()) != B_OK || query.Fetch() != B_OK)
+        return false;
+    entry_ref found;
+    while (query.GetNextRef(&found) == B_OK) {
+        BPath path(&found);
+        if (path.InitCheck() != B_OK || sen::trash::IsInTrash(found))
+            continue;
+        BPath folder;
+        path.GetParent(&folder);
+        // the same Library; outside of all Libraries, the same folder
+        if (library.IsEmpty() ? folder == fileFolder : LibraryOfPath(path.Path()) == library) {
+            *organization = found;
+            return true;
+        }
+    }
+    return false;
 }
 
 
@@ -158,6 +274,28 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
         return url.OpenWithPreferredApplication();
     }
 
+    if (kind == kOrcidLink) {
+        BString orcid;
+        if (!OrcidOf(value, &orcid)) {
+            (new BAlert("link", B_TRANSLATE("This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097)."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
+                B_WARNING_ALERT))->Go(NULL);
+            return B_BAD_VALUE;
+        }
+        BString address("https://orcid.org/");
+        address << orcid;
+        BUrl url(address, true);
+        return url.OpenWithPreferredApplication();
+    }
+
+    if (kind == kOrganizationLink) {
+        entry_ref organization;
+        if (!FindOrganization(file, value.String(), &organization))
+            return B_ENTRY_NOT_FOUND;
+        BMessage open(B_REFS_RECEIVED);
+        open.AddRef("refs", &organization);
+        return be_app_messenger.SendMessage(&open);
+    }
+
     if (kind == kTypeLink) {
         // the SEN server shows the type in FileTypes: the one of SEN if it is installed and wanted (a setting), else the one of Haiku (-type). One place decides, as for the other links to types.
         BMessenger server(sen::kServerSignature);
@@ -204,16 +342,19 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
 }   // namespace shoji
 
 
-ShojiLinkLabel::ShojiLinkLabel(const char* attribute, const char* text)
+ShojiLinkLabel::ShojiLinkLabel(const char* attribute, const char* text, bool rightAligned)
     :
     BView(NULL, B_WILL_DRAW | B_PULSE_NEEDED),
     fAttribute(attribute),
     fText(text),
     fHover(false),
-    fWasActive(false)
+    fWasActive(false),
+    fRightAligned(rightAligned),
+    fKind(shoji::LinkKindOf(attribute)),
+    fCheckedFound(false)
 {
     SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
-    SetExplicitAlignment(BAlignment(B_ALIGN_RIGHT, B_ALIGN_VERTICAL_CENTER));
+    SetExplicitAlignment(BAlignment(rightAligned ? B_ALIGN_RIGHT : B_ALIGN_LEFT, B_ALIGN_VERTICAL_CENTER));
 }
 
 
@@ -235,7 +376,15 @@ ShojiLinkLabel::_Active()
         return false;
     BString text(field->Text());
     text.Trim();
-    return !text.IsEmpty();
+    if (fKind != shoji::kOrganizationLink || text.IsEmpty())
+        return !text.IsEmpty();
+    // (an organization is a link only if there is one of that name: looked for once per text)
+    if (text != fCheckedText) {
+        fCheckedText = text;
+        entry_ref organization;
+        fCheckedFound = fFile.name != NULL && shoji::FindOrganization(fFile, text.String(), &organization);
+    }
+    return fCheckedFound;
 }
 
 
@@ -247,12 +396,14 @@ ShojiLinkLabel::Draw(BRect)
     GetFont(&font);
     font.SetFace(active ? B_UNDERSCORE_FACE : B_REGULAR_FACE);
     SetFont(&font);
-    SetHighUIColor(active ? (fHover ? B_LINK_HOVER_COLOR : B_LINK_TEXT_COLOR) : B_PANEL_TEXT_COLOR);
+    // (the colour is looked up here: SetHighUIColor() lets the app_server look it up, and the app_server has no default for a link colour that the appearance settings
+    // never stored, only ui_color() has; the link was drawn black then, except right after the mouse moved over it)
+    SetHighColor(ui_color(active ? (fHover ? B_LINK_HOVER_COLOR : B_LINK_TEXT_COLOR) : B_PANEL_TEXT_COLOR));
 
     font_height height;
     font.GetHeight(&height);
     const float width = font.StringWidth(fText.String());
-    DrawString(fText.String(), BPoint(Bounds().right - width,
+    DrawString(fText.String(), BPoint(fRightAligned ? Bounds().right - width : 0,
         floorf((Bounds().Height() - (height.ascent + height.descent)) / 2 + height.ascent)));
 }
 

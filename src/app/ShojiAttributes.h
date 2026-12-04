@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <sen/SenAttrInfo.h>
+#include <sen/SenAttrValues.h>
 
 // sent by a control to its window: the value was changed but is not stored yet
 #define SHOJI_MSG_ATTR_EDITED   'SHed'
@@ -39,6 +40,7 @@ struct ShojiAttribute {
     bool        viewable;   // declared viewable: shown by the generated form (a template shows the fields it names, whatever the type says)
     bool        editable;   // declared editable, and the file can be written
     sen::ListConfig list;   // the value is a list in one string: shown as a list of values
+    BString     description;    // what the attribute is, for the user (SEN:description of the attribute info): the help of its field
 };
 
 typedef std::vector<ShojiAttribute> ShojiAttributeList;
@@ -82,8 +84,17 @@ status_t    RestoreAttribute(BNode& node, const char* name, const ShojiAttribute
 bool        GetControlValue(BView* view, BString* text);
 bool        SetControlValue(BView* view, const char* text);
 
+// A text field whose common values stand for something else that is stored (sento SenAttrValues.h: the service of an account is shown as Bluesky, stored as https://bsky.app):
+// SetControlValue() shows the value, GetControlValue() gives what is stored. Forget it before the field goes.
+void        SetStoredForms(BView* view, const sen::attrvalues::Values& values);
+void        ForgetStoredForms(BView* view);
+
 // A control that shows a value that cannot be changed. A text field is not disabled (that would grey its label, too, and a label is always readable): it cannot be edited and
 // has the look of a disabled field. The other controls are disabled.
 void        SetControlEditable(BControl* control, bool editable);
+
+// The help of a field (what its attribute is): the tooltip of the view and of the views it is made of (the text view of a text control, the list of a list control).
+// A part that has a tooltip of its own (how the values of a list are edited) keeps it, below the help.
+void        SetFieldHelp(BView* view, const char* help);
 
 }   // namespace shoji

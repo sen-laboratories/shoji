@@ -27,6 +27,10 @@ public:
     virtual            ~ShojiDateControl();
 
     virtual void        AttachedToWindow();
+    /** as wide as the date needs (see AttachedToWindow()): the sizes of the base class would let the layout squeeze it, and SetExplicit*Size() does not reach them */
+    virtual BSize       MinSize();
+    virtual BSize       MaxSize();
+    virtual BSize       PreferredSize();
     virtual void        MouseDown(BPoint where);
     virtual void        KeyDown(const char* bytes, int32 numBytes);
     virtual void        MakeFocus(bool focused = true);
@@ -76,6 +80,7 @@ private:
     BMessenger          fFocusTarget;
     uint32              fFocusWhat = 0;
     bool                fPending;       ///< it was started at today's date and nothing was changed yet: it goes back to unset if it loses the focus
+    BSize               fSize;          ///< the size that the date needs; unset until the control is in a window
     void                _Begin();       ///< leaves the unset state, at today's date
     /** the text of the date in the format, with where the fields are (positions of start and end for each field and each separator, malloc'ed) and what they are; false if it cannot be made */
     bool                _Layout(BString* text, int** positions, int* positionCount, BDateElement** kinds, int* kindCount);

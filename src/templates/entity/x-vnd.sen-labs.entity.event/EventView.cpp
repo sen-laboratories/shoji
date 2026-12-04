@@ -11,7 +11,7 @@
 #define B_TRANSLATION_CONTEXT "EventView"
 
 
-static const char* kTimeHelp = "A time (2026-11-14 10:00), a day (2026-11-14), or a time that is not exact: 1994-05~ (about), 1994? (uncertain), 202X (some year of the 2020s)";
+static const char* kTimeHelp = "A time (2026-11-14 10:00), a day, or an inexact time (1994-05~, 1994?, 202X)";
 
 EventView::EventView() : FormView("Event View") {
     AddField("dc:title", B_TRANSLATE("Title"));
@@ -24,7 +24,7 @@ EventView::EventView() : FormView("Event View") {
     AddField("schema:duration", B_TRANSLATE("Duration"));
     // how it repeats, in words (the rule itself is in SEN:recurrence); the other occurrences are the relation Series
     AddField("schema:repeatFrequency", B_TRANSLATE("Repeats"));
-    AddField("schema:location", B_TRANSLATE("Location"))->SetToolTip(B_TRANSLATE("Where the event takes place. Click the label to look the place up and relate the event to it."));
+    AddField("schema:location", B_TRANSLATE("Location"))->SetToolTip(B_TRANSLATE("Where the event takes place; click the label to find the place."));
     AddField("schema:organizer", B_TRANSLATE("Organizer"));
     // the people of the event, one entry each with the role and the answer in brackets (the people themselves are the relation Attendee); the file is the source of it
     AddField("schema:attendee", B_TRANSLATE("Attendees"));
@@ -34,6 +34,7 @@ EventView::EventView() : FormView("Event View") {
     AddField("schema:url", B_TRANSLATE("URL"));
     AddField("SEN:meetingUrl", B_TRANSLATE("Meeting URL"));
     AddField("SEN:meetingType", B_TRANSLATE("Meeting Type"));
+    AddField("META:TYPE", B_TRANSLATE("Semantic Type"));
     Finish();
 }
 
