@@ -85,6 +85,8 @@ public:
     void                AddChoice(const char* label, const char* hint);
     /** the first item of that submenu, which adds a value of any kind (Handle or address…) */
     void                SetAnyChoiceLabel(const char* label);
+    /** every value of the list shows the icon of this MIME type (the Person icon for authors, the Topic icon for topics); none by default. Set it before the values. */
+    void                SetValueIconType(const char* mimeType);
     /** whether the value can be opened: a value of an external list, an address (https://…, www.…, mailto:…) */
     bool                CanOpen(int32 index) const;
 
@@ -132,5 +134,6 @@ private:
     bool                fFillsHeight;
     BMessenger          fExternal;
     BMessage            fChoices;       // "label" and "hint" of the items that add a value of a kind, "any": the label of the one that adds any
+    BString             fIconType;      // the type whose icon the values show
     BString             fAddHint;       // the hint of the value that is being typed
 };

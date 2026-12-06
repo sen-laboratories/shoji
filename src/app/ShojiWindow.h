@@ -75,6 +75,8 @@ class ShojiWindow : public BWindow
         // changes of the attributes by others (the file is watched)
         void                ExternalChange(const char* name);
         void                RefreshAccounts();
+        void                RefreshPublications();
+        void                OpenPublication(const BMessage& data);
         void                AddAccount(const char* account, const char* service);
         void                WireAccount();
         void                WireAccount(const entry_ref& account);

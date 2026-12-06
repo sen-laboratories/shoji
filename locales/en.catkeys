@@ -1,188 +1,210 @@
-1	English	application/x-vnd.sen-labs.shoji	4176964606
-File	ShojiMessageWindow		File
-The value is not valid for this attribute, the previous one has been restored.	ShojiWindow		The value is not valid for this attribute, the previous one has been restored.
-About Shoji	ShojiWindow		About Shoji
+1	English	application/x-vnd.sen-labs.shoji	1919478080
 Same as	PersonView		Same as
-Revert to defaults	ShojiSettingsWindow		Revert to defaults
 Quit	ShojiMessageWindow		Quit
-Copy path key	ShojiMessageInspector		Copy path key
 Semantic Type	ShojiWindow		Semantic Type
-times	ShojiWindow		times
+Publications	ReferenceView		Publications
 Keywords	PaperView		Keywords
 Location	PersonView		Location
 Service	AccountView		Service
 Attendees	EventView		Attendees
-Groups	PersonView		Groups
 Address	PlaceView		Address
-Semantic Type	BookView		Semantic Type
 '%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%	ShojiWindow		'%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%
 The file could not be written.	ShojiMessageWindow		The file could not be written.
-Job title	PersonView		Job title
 Shoji is the default application of 1 file type.	ShojiSettingsWindow		Shoji is the default application of 1 file type.
-Description	PersonView		Description
-Address	ContactView		Address
+Job title	PersonView		Job title
+Topics	ReferenceView		Topics
 First name	PersonView		First name
-Citations	InstitutionView		Citations
-Subjects	BookView		Subjects
 Type	PlaceView		Type
 Edit	ShojiListControl		Edit
 (empty)	ShojiWindow		(empty)
-Abstract	PaperView		Abstract
 Last name	PersonView		Last name
+Publisher	ReferenceView		Publisher
 Phone	PersonView		Phone
-E-Mail	PersonView		E-Mail
-Open access	PaperView		Open access
-Date	BookView		Date
-Location	EventView		Location
 Defaults	ShojiMessageWindow		Defaults
-This file has no attributes to show.	ShojiGenericFormView		This file has no attributes to show.
 OK	ShojiWindow		OK
-Ends	ShojiWindow		Ends
 Description	EventView		Description
 DOI	PaperView		DOI
 Full name	InstitutionView		Full name
-Same as	InstitutionView		Same as
 Name	PlaceView		Name
-Country	InstitutionView		Country
-Semantic Type	InstitutionView		Semantic Type
-A type that has no template gets a form made from its attributes.	ShojiSettingsWindow		A type that has no template gets a form made from its attributes.
 Edit	ShojiMessageInspector		Edit
 Oh no.	ShojiApp		Oh no.
-Semantic Type	PlaceView		Semantic Type
 This repeat says more than can be set here; OK replaces it.	ShojiWindow		This repeat says more than can be set here; OK replaces it.
 Copy value	ShojiMessageInspector		Copy value
 End	EventView		End
-Open	ShojiListControl		Open
-ROR	InstitutionView		ROR
 E-Mail	ContactView		E-Mail
-Repeats	EventView		Repeats
 years	ShojiWindow		years
-E-Mail	InstitutionView		E-Mail
+Repeats	EventView		Repeats
 Settings…	ShojiWindow		Settings…
-Name	ContactView		Name
-OK	ShojiLinkLabel		OK
+E-Mail	InstitutionView		E-Mail
+Abstract	ReferenceView		Abstract
 All day	ShojiDateTimeControl		All day
-About Shoji	ShojiMessageWindow		About Shoji
 Delete	ShojiMessageInspector		Delete
-Other names	InstitutionView		Other names
 New…	ShojiMessageInspector		New…
 ZIP code	ContactView		ZIP code
+DOI	ReferenceView		DOI
 Same as	PlaceView		Same as
-Title	EventView		Title
 Quit	ShojiWindow		Quit
-This is not an e-mail address.	ShojiLinkLabel		This is not an e-mail address.
-Where the event takes place; click the label to find the place.	EventView		Where the event takes place; click the label to find the place.
-Language	BookView		Language
 Revert	ShojiMessageWindow		Revert
+Language	BookView		Language
+Where the event takes place; click the label to find the place.	EventView		Where the event takes place; click the label to find the place.
 OK	ShojiSettingsWindow		OK
-Hours, minutes and seconds: 01:55:00	ShojiDurationControl		Hours, minutes and seconds: 01:55:00
-Photo license	PersonView		Photo license
-Publisher	BookView		Publisher
-Published in	PaperView		Published in
+Authors	ReferenceView		Authors
 All unassociated file types	ShojiSettingsWindow		All unassociated file types
 Meeting Type	EventView		Meeting Type
 Date	PaperView		Date
 Semantic Type	PersonView		Semantic Type
-The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher.	ShojiLinkLabel		The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher.
-Pages	BookView		Pages
 Semantic Type	EventView		Semantic Type
 Shoji is the default application of %count% file types.	ShojiSettingsWindow		Shoji is the default application of %count% file types.
 Company	PersonView		Company
 Picture credit	PlaceView		Picture credit
 Page	PaperView		Page
-The value is not valid for '%field%': %detail%\nThe previous value has been restored.	ShojiMessageWindow		The value is not valid for '%field%': %detail%\nThe previous value has been restored.
 Delete	ShojiListControl		Delete
-Shoji is not the default application of any file type.	ShojiSettingsWindow		Shoji is not the default application of any file type.
 No file types	ShojiSettingsWindow		No file types
-months	ShojiWindow		months
-Topics	InstitutionView		Topics
 Region	PlaceView		Region
-Failed to resolve input file.	ShojiApp		Failed to resolve input file.
-Keep my change	ShojiWindow		Keep my change
-This is not an address that a web browser can open.	ShojiLinkLabel		This is not an address that a web browser can open.
 Oh no.	ShojiMessageWindow		Oh no.
 There is nothing to set here.	ShojiMessageView		There is nothing to set here.
 Value…	ShojiListControl		Value…
+Title	ReferenceView		Title
+Page	ReferenceView		Page
 Custom…	ShojiWindow		Custom…
-Shoji Settings	ShojiSettingsWindow		Shoji Settings
+This does not look like a %service% handle, please verify the correct Service is selected.	ShojiWindow		This does not look like a %service% handle, please verify the correct Service is selected.
 Other names	PlaceView		Other names
-Works	InstitutionView		Works
 Homepage	InstitutionView		Homepage
-Never	ShojiWindow		Never
 Start	EventView		Start
-Mobile	ContactView		Mobile
-Status	EventView		Status
 Attendance	EventView		Attendance
-Kind of work	PaperView		Kind of work
-This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097).	ShojiLinkLabel		This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097).
 Semantic Type	AccountView		Semantic Type
-The FileTypes preferences could not be started.	ShojiLinkLabel		The FileTypes preferences could not be started.
-Title	BookView		Title
-Country	ContactView		Country
-(removed)	ShojiWindow		(removed)
-Handle or address…	ShojiWindow		Handle or address…
 Authors	BookView		Authors
-Event Type	EventView		Event Type
-ORCID	PersonView		ORCID
 Phone	InstitutionView		Phone
-City	InstitutionView		City
 Open	ShojiMessageInspector		Open
-Nickname	PersonView		Nickname
 Organizer	EventView		Organizer
 Photo credit	PersonView		Photo credit
-Groups	ContactView		Groups
-On	ShojiWindow	the last day of a repeat	On
 Institution Type	InstitutionView		Institution Type
 Shoji opens what it is asked to open (the SEN menus, Open With).	ShojiSettingsWindow		Shoji opens what it is asked to open (the SEN menus, Open With).
 weeks	ShojiWindow		weeks
-Picture license	PlaceView		Picture license
-Detail: %detail%	ShojiWindow		Detail: %detail%
-Every	ShojiWindow		Every
 Citations	PaperView		Citations
 PDF	PaperView		PDF
-Description	InstitutionView		Description
 View	ShojiMessageWindow		View
+Description	InstitutionView		Description
 Full name	PersonView		Full name
-Longitude	PlaceView		Longitude
 Title	PaperView		Title
+PDF	ReferenceView		PDF
+Citations	ReferenceView		Citations
 Country	PlaceView		Country
-Description	AccountView		Description
 Inspector	ShojiMessageWindow		Inspector
-Accounts	PersonView		Accounts
 days	ShojiWindow		days
-Cancel	ShojiWindow		Cancel
-Associate Shoji with:	ShojiSettingsWindow		Associate Shoji with:
-Shoji Entity Viewer	ShojiWindow		Shoji Entity Viewer
-Web site	PlaceView		Web site
-After	ShojiWindow		After
+Accounts	PersonView		Accounts
 Settings…	ShojiMessageWindow		Settings…
-New	ShojiListControl		New
+After	ShojiWindow		After
 New…	ShojiListControl		New…
-City	PlaceView		City
 File	ShojiWindow		File
-The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…	ShojiWindow		The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…
-(read-only)	ShojiMessageWindow		(read-only)
-All file types with a template, too	ShojiSettingsWindow		All file types with a template, too
-Handle	AccountView		Handle
-Authors	PaperView		Authors
-Latitude	PlaceView		Latitude
-Homepage	PersonView		Homepage
-Birthday	PersonView		Birthday
 Revert	ShojiWindow		Revert
+Birthday	PersonView		Birthday
 Company	ContactView		Company
-Semantic Type	PaperView		Semantic Type
 (type of attribute '%name%' is not supported)	ShojiGenericFormView		(type of attribute '%name%' is not supported)
-ISBN	BookView		ISBN
-Repeat	ShojiWindow		Repeat
 Form	ShojiMessageWindow		Form
-Duration	EventView		Duration
-City	ContactView		City
+ISBN	BookView		ISBN
 Use the new value	ShojiWindow		Use the new value
 Elevation	PlaceView		Elevation
 URL	EventView		URL
-Could not store the value of '%label%'.\n	ShojiWindow		Could not store the value of '%label%'.\n
-Oh no.	ShojiWindow		Oh no.
-Meeting URL	EventView		Meeting URL
-Replaces the application of those types, e.g. People for the contacts.	ShojiSettingsWindow		Replaces the application of those types, e.g. People for the contacts.
 Doesn't repeat	ShojiWindow		Doesn't repeat
 Description	PlaceView		Description
+File	ShojiMessageWindow		File
+The value is not valid for this attribute, the previous one has been restored.	ShojiWindow		The value is not valid for this attribute, the previous one has been restored.
+About Shoji	ShojiWindow		About Shoji
+Cited as	ReferenceView		Cited as
+Revert to defaults	ShojiSettingsWindow		Revert to defaults
+Copy path key	ShojiMessageInspector		Copy path key
+times	ShojiWindow		times
+Groups	PersonView		Groups
+Semantic Type	BookView		Semantic Type
+Description	PersonView		Description
+Address	ContactView		Address
+Citations	InstitutionView		Citations
+Subjects	BookView		Subjects
+Abstract	PaperView		Abstract
+Account	ShojiWindow		Account
+E-Mail	PersonView		E-Mail
+The files of the work on this computer: the preprint, the accepted manuscript, the version of record. A double click opens one.	ShojiWindow		The files of the work on this computer: the preprint, the accepted manuscript, the version of record. A double click opens one.
+Open access	PaperView		Open access
+Date	BookView		Date
+Location	EventView		Location
+This file has no attributes to show.	ShojiGenericFormView		This file has no attributes to show.
+Ends	ShojiWindow		Ends
+Same as	InstitutionView		Same as
+Country	InstitutionView		Country
+A type that has no template gets a form made from its attributes.	ShojiSettingsWindow		A type that has no template gets a form made from its attributes.
+Semantic Type	InstitutionView		Semantic Type
+Semantic Type	PlaceView		Semantic Type
+Open	ShojiListControl		Open
+ROR	InstitutionView		ROR
+Name	ContactView		Name
+OK	ShojiLinkLabel		OK
+About Shoji	ShojiMessageWindow		About Shoji
+Other names	InstitutionView		Other names
+Title	EventView		Title
+This is not an e-mail address.	ShojiLinkLabel		This is not an e-mail address.
+Hours, minutes and seconds: 01:55:00	ShojiDurationControl		Hours, minutes and seconds: 01:55:00
+Photo license	PersonView		Photo license
+Publisher	BookView		Publisher
+Published in	PaperView		Published in
+The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher.	ShojiLinkLabel		The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher.
+Pages	BookView		Pages
+The value is not valid for '%field%': %detail%\nThe previous value has been restored.	ShojiMessageWindow		The value is not valid for '%field%': %detail%\nThe previous value has been restored.
+Shoji is not the default application of any file type.	ShojiSettingsWindow		Shoji is not the default application of any file type.
+months	ShojiWindow		months
+Topics	InstitutionView		Topics
+Failed to resolve input file.	ShojiApp		Failed to resolve input file.
+Keep my change	ShojiWindow		Keep my change
+This is not an address that a web browser can open.	ShojiLinkLabel		This is not an address that a web browser can open.
+Shoji Settings	ShojiSettingsWindow		Shoji Settings
+Works	InstitutionView		Works
+Never	ShojiWindow		Never
+Mobile	ContactView		Mobile
+Status	EventView		Status
+Kind of work	PaperView		Kind of work
+This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097).	ShojiLinkLabel		This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097).
+Published in	ReferenceView		Published in
+The FileTypes preferences could not be started.	ShojiLinkLabel		The FileTypes preferences could not be started.
+Title	BookView		Title
+Country	ContactView		Country
+Handle or address…	ShojiWindow		Handle or address…
+(removed)	ShojiWindow		(removed)
+Event Type	EventView		Event Type
+ORCID	PersonView		ORCID
+City	InstitutionView		City
+Nickname	PersonView		Nickname
+Groups	ContactView		Groups
+On	ShojiWindow	the last day of a repeat	On
+Date	ReferenceView		Date
+Detail: %detail%	ShojiWindow		Detail: %detail%
+Picture license	PlaceView		Picture license
+Every	ShojiWindow		Every
+Longitude	PlaceView		Longitude
+Description	AccountView		Description
+Cancel	ShojiWindow		Cancel
+Open access	ReferenceView		Open access
+Shoji Entity Viewer	ShojiWindow		Shoji Entity Viewer
+Associate Shoji with:	ShojiSettingsWindow		Associate Shoji with:
+Web site	PlaceView		Web site
+New	ShojiListControl		New
+City	PlaceView		City
+(read-only)	ShojiMessageWindow		(read-only)
+The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…	ShojiWindow		The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…
+All file types with a template, too	ShojiSettingsWindow		All file types with a template, too
+Handle	AccountView		Handle
+Authors	PaperView		Authors
+Homepage	PersonView		Homepage
+Latitude	PlaceView		Latitude
+Semantic Type	PaperView		Semantic Type
+Repeat	ShojiWindow		Repeat
+Language	ReferenceView		Language
+OpenAlex	ReferenceView		OpenAlex
+Duration	EventView		Duration
+Kind of work	ReferenceView		Kind of work
+City	ContactView		City
+Semantic Type	ReferenceView		Semantic Type
+Could not store the value of '%label%'.\n	ShojiWindow		Could not store the value of '%label%'.\n
+Oh no.	ShojiWindow		Oh no.
+Replaces the application of those types, e.g. People for the contacts.	ShojiSettingsWindow		Replaces the application of those types, e.g. People for the contacts.
+Meeting URL	EventView		Meeting URL
+arXiv	ReferenceView		arXiv

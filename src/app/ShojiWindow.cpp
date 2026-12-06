@@ -45,6 +45,7 @@
 
 #include "ShojiApp.h"
 #include "ShojiAccounts.h"
+#include "ShojiPublications.h"
 #include "../templates/FormColumns.h"
 #include "ShojiFormScroller.h"
 #include "ShojiLinkLabel.h"
@@ -167,6 +168,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     fEntityView->Populate(fAttrs, &fValues);
     SetLinkFile(fEntityView->GetView(), fRef);
     RefreshAccounts();
+    RefreshPublications();
     ShowTypeHelp();
 
     BGroupView* panel = new BGroupView(B_VERTICAL, 0);
@@ -458,16 +460,27 @@ void ShojiWindow::MessageReceived(BMessage* message)
                     fPendingPlace = "";
                 if (shoji::IsAccountsAttribute(name))
                     RefreshAccounts();
+                if (shoji::IsPublicationsAttribute(name))
+                    RefreshPublications();
                 ExternalChange(name);
             }
             break;
         }
         case ShojiListControl::kExternalAdd:
+            // the publications are made by Paperboy: what is typed there is not kept
+            if (strcmp(message->GetString("list", ""), "publications") == 0) {
+                RefreshPublications();
+                break;
+            }
             // an account typed in the list of accounts (the hint: the service that the menu item named)
             AddAccount(message->GetString("text", ""), message->GetString("hint", ""));
             break;
         case ShojiListControl::kExternalEdit:
         {
+            if (strcmp(message->GetString("list", ""), "publications") == 0) {
+                RefreshPublications();
+                break;
+            }
             // the handle of an account was changed in the list
             BMessage data;
             if (message->FindMessage("data", &data) == B_OK)
@@ -483,7 +496,12 @@ void ShojiWindow::MessageReceived(BMessage* message)
             BMessage data;
             if (message->FindMessage("data", &data) != B_OK)
                 break;
-            if (message->what == ShojiListControl::kExternalOpen)
+            if (strcmp(message->GetString("list", ""), "publications") == 0) {
+                if (message->what == ShojiListControl::kExternalOpen)
+                    OpenPublication(data);
+                else
+                    RefreshPublications();
+            } else if (message->what == ShojiListControl::kExternalOpen)
                 OpenAccount(data);
             else
                 RemoveAccount(data);
@@ -1053,6 +1071,64 @@ void ShojiWindow::RefreshAccounts()
     list->SetEntries(entries);
     if (fScroller != NULL)
         fScroller->Update();
+}
+
+// The publications of the work (the first list of the column of lists of a Reference): the files that are a version of it, read from the Publication relations of the file. The
+// template has a text field named "publications" in its place, which is replaced by the list the first time. The list is for reading: a double click opens the file.
+void ShojiWindow::RefreshPublications()
+{
+    if (fEntityView == NULL || fEntityView->GetView() == NULL)
+        return;
+    BView* view = fEntityView->GetView()->FindView("publications");
+    if (view == NULL)
+        return;
+    ShojiListControl* list = dynamic_cast<ShojiListControl*>(view);
+    if (list == NULL) {
+        BTextControl* placeholder = dynamic_cast<BTextControl*>(view);
+        BView* parent = placeholder != NULL ? placeholder->Parent() : NULL;
+        BLayout* layout = parent != NULL ? parent->GetLayout() : NULL;
+        const int32 index = layout != NULL ? layout->IndexOfView(placeholder) : -1;
+        if (index < 0 || !layout->RemoveView(placeholder))
+            return;
+        list = new ShojiListControl("publications", ';');
+        list->SetExternalTarget(BMessenger(this));
+        layout->AddView(index, list);
+        delete placeholder;
+        list->SetFillsHeight(FormColumns::InListColumn(list));
+        BString help(B_TRANSLATE("The files of the work on this computer: the preprint, the accepted manuscript, the version of record. A double click opens one."));
+        shoji::SetFieldHelp(list, help.String());
+        BString labelName("publications:label");
+        shoji::SetFieldHelp(fEntityView->GetView()->FindView(labelName.String()), help.String());
+        FormColumns::Balance(fEntityView->GetView());
+    }
+
+    font_height height;
+    be_plain_font->GetHeight(&height);
+    const float iconSize = std::max(16.0f, floorf(height.ascent + height.descent));
+    std::vector<shoji::PublicationEntry> publications;
+    shoji::ReadPublications(fRef, iconSize, &publications);
+    std::vector<ShojiListControl::Entry> entries;
+    for (shoji::PublicationEntry& publication : publications) {
+        ShojiListControl::Entry entry;
+        entry.text = publication.name;
+        entry.icon = publication.icon;
+        if (!publication.stage.IsEmpty())
+            entry.tip = publication.stage;
+        entry.data.AddString("id", publication.id);
+        entry.data.AddRef("ref", &publication.file);
+        entries.push_back(entry);
+    }
+    list->SetEntries(entries);
+    if (fScroller != NULL)
+        fScroller->Update();
+}
+
+// The file of the publication, in the application of its type (a PDF in the reader).
+void ShojiWindow::OpenPublication(const BMessage& data)
+{
+    entry_ref ref;
+    if (data.FindRef("ref", &ref) == B_OK)
+        be_roster->Launch(&ref);
 }
 
 // The page of the account in the browser, or the Account file if it has none.

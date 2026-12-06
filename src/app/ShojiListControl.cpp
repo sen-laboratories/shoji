@@ -12,6 +12,7 @@
 #include <ListView.h>
 #include <Menu.h>
 #include <MenuItem.h>
+#include <MimeType.h>
 #include <MessageRunner.h>
 #include <Messenger.h>
 #include <PopUpMenu.h>
@@ -28,6 +29,8 @@
 #include <vector>
 
 #include <sen/SenList.h>
+#include <sen/SenOntoCore.h>
+#include <sen/SenOntoPeople.h>
 
 #include "ShojiAddress.h"
 #include "ShojiContextMenu.h"
@@ -43,7 +46,7 @@
 
 class ShojiListItem : public BStringItem {
 public:
-    ShojiListItem(const char* text, BBitmap* icon, const BString& tip, const BMessage& data)
+    ShojiListItem(const char* text, BBitmap* icon = NULL, const BString& tip = BString(), const BMessage& data = BMessage())
         :
         BStringItem(text),
         fIcon(icon),
@@ -62,22 +65,26 @@ public:
 
     virtual void DrawItem(BView* owner, BRect frame, bool complete)
     {
-        if (fIcon == NULL) {
-            BStringItem::DrawItem(owner, frame, complete);
-            return;
+        // the rows alternate in their background (a slightly darker or lighter one on every second row), so that a row can be followed to the end of a wide list
+        rgb_color background = owner->ViewColor();
+        if (IsSelected()) {
+            background = ui_color(B_LIST_SELECTED_BACKGROUND_COLOR);
+        } else if (const BListView* list = dynamic_cast<BListView*>(owner)) {
+            if (list->IndexOf(this) % 2 == 1)
+                background = background.IsLight() ? tint_color(background, 1.045f) : tint_color(background, 0.9f);
         }
-        const rgb_color background = IsSelected() ? ui_color(B_LIST_SELECTED_BACKGROUND_COLOR) : owner->ViewColor();
-        if (IsSelected() || complete) {
-            owner->SetHighColor(background);
-            owner->FillRect(frame);
-        }
+        owner->SetHighColor(background);
+        owner->FillRect(frame);
+
         const float spacing = be_control_look->DefaultLabelSpacing();
         float x = frame.left + spacing;
-        owner->SetDrawingMode(B_OP_ALPHA);
-        owner->SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
-        owner->DrawBitmap(fIcon, BPoint(x, floorf(frame.top + (frame.Height() - fIcon->Bounds().Height()) / 2)));
-        owner->SetDrawingMode(B_OP_COPY);
-        x += fIcon->Bounds().Width() + 1 + spacing;
+        if (fIcon != NULL) {
+            owner->SetDrawingMode(B_OP_ALPHA);
+            owner->SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+            owner->DrawBitmap(fIcon, BPoint(x, floorf(frame.top + (frame.Height() - fIcon->Bounds().Height()) / 2)));
+            owner->SetDrawingMode(B_OP_COPY);
+            x += fIcon->Bounds().Width() + 1 + spacing;
+        }
 
         font_height height;
         owner->GetFontHeight(&height);
@@ -98,6 +105,23 @@ private:
     BString     fTip;
     BMessage    fData;
 };
+
+
+/** the icon of a MIME type for the values of a list, as large as the text; NULL if the type has none */
+static BBitmap* IconOfType(const BString& type)
+{
+    if (type.IsEmpty())
+        return NULL;
+    font_height height;
+    be_plain_font->GetHeight(&height);
+    const int size = std::max(16, (int) floorf(height.ascent + height.descent));
+    BBitmap* icon = new BBitmap(BRect(0, 0, size - 1, size - 1), B_RGBA32);
+    if (BMimeType(type.String()).GetIcon(icon, (icon_size) size) != B_OK) {
+        delete icon;
+        return NULL;
+    }
+    return icon;
+}
 
 
 // ---- the editor: a text field that lies over the value that is edited
@@ -389,6 +413,13 @@ ShojiListControl::ShojiListControl(const char* name, char separator, const char*
 {
     const float spacing = be_control_look->DefaultItemSpacing();
 
+    // the values of some attributes are of one kind of entity, and show its icon: the authors are people, the subjects are topics
+    const BString attribute(name != NULL ? name : "");
+    if (attribute == "dc:creator")
+        fIconType = sen::onto::people::mime::kPerson;
+    else if (attribute == "dc:subject")
+        fIconType = sen::onto::core::mime::kTopic;
+
     fList = new ShojiValueList();
     // (the invocation of a list that cannot be edited: Enter opens the value)
     fList->SetInvocationMessage(new BMessage(kOpenValue));
@@ -481,6 +512,11 @@ void ShojiListControl::SetAnyChoiceLabel(const char* label)
 {
     fChoices.RemoveName("any");
     fChoices.AddString("any", label);
+}
+
+void ShojiListControl::SetValueIconType(const char* mimeType)
+{
+    fIconType = mimeType != NULL ? mimeType : "";
 }
 
 void ShojiListControl::AddChoice(const char* label, const char* hint)
@@ -586,7 +622,7 @@ void ShojiListControl::SetListText(const char* text)
     while (BListItem* item = fList->RemoveItem((int32) 0))
         delete item;
     for (const std::string& value : sen::list::Split(fOriginal.String(), fSeparator))
-        fList->AddItem(new BStringItem(value.c_str()));
+        fList->AddItem(new ShojiListItem(value.c_str(), IconOfType(fIconType)));
     _SizeForValues();
 }
 
@@ -720,7 +756,7 @@ void ShojiListControl::_AddValue()
     if (fEditing >= 0)
         _EndEdit(true);
     // an empty value at the end: it is the one that is edited, and it is no value until something is kept
-    BStringItem* item = new BStringItem("");
+    BStringItem* item = new ShojiListItem("", IconOfType(fIconType));
     fList->AddItem(item);
     _BeginEdit(fList->IndexOf(item), true);
 }
