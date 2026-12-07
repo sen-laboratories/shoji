@@ -4,6 +4,8 @@
  */
 #include "ShojiLinkLabel.h"
 
+#include "ShojiAbstract.h"
+
 #include <Alert.h>
 #include <Application.h>
 #include <Cursor.h>
@@ -111,6 +113,8 @@ LinkKindOf(const char* attribute, const char* mimeType)
         return kOrcidLink;
     if (strcmp(attribute, sen::onto::people::attr::kWorksFor) == 0)
         return kOrganizationLink;
+    if (strcmp(attribute, kAbstractField) == 0)
+        return kAbstractLink;
     return kNoLink;
 }
 
@@ -296,6 +300,14 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
         return be_app_messenger.SendMessage(&open);
     }
 
+    if (kind == kAbstractLink) {
+        entry_ref abstract;
+        if (!FindAbstract(file, &abstract))
+            return B_ENTRY_NOT_FOUND;
+        const status_t result = be_roster->Launch(&abstract);
+        return result == B_ALREADY_RUNNING ? B_OK : result;
+    }
+
     if (kind == kTypeLink) {
         // the SEN server shows the type in FileTypes: the one of SEN if it is installed and wanted (a setting), else the one of Haiku (-type). One place decides, as for the other links to types.
         BMessenger server(sen::kServerSignature);
@@ -376,13 +388,14 @@ ShojiLinkLabel::_Active()
         return false;
     BString text(field->Text());
     text.Trim();
-    if (fKind != shoji::kOrganizationLink || text.IsEmpty())
+    if ((fKind != shoji::kOrganizationLink && fKind != shoji::kAbstractLink) || text.IsEmpty())
         return !text.IsEmpty();
-    // (an organization is a link only if there is one of that name: looked for once per text)
+    // (a link only if there is the file to open: looked for once per text)
     if (text != fCheckedText) {
         fCheckedText = text;
-        entry_ref organization;
-        fCheckedFound = fFile.name != NULL && shoji::FindOrganization(fFile, text.String(), &organization);
+        entry_ref found;
+        fCheckedFound = fFile.name != NULL && (fKind == shoji::kAbstractLink ? shoji::FindAbstract(fFile, &found)
+            : shoji::FindOrganization(fFile, text.String(), &found));
     }
     return fCheckedFound;
 }

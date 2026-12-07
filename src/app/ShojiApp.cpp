@@ -24,6 +24,7 @@
 #include "ShojiApp.h"
 #include "ShojiSettingsWindow.h"
 #include "ShojiWindow.h"
+#include "ShojiTemplateView.h"
 #include "../message/ShojiMessageWindow.h"
 
 // custom template views
@@ -49,11 +50,15 @@ static const mode_t kFolderMode = S_IRWXU | S_IRGRP | S_IXGRP | S_IROTH | S_IXOT
 
 namespace {
 
-// the templates that Shoji brings: the MIME type, and the view that is archived as its template
+// the templates that Shoji brings: the MIME type, the view that is archived as its template, and how large the picture beside it is (1: the usual size)
 struct TemplateSpec {
     const char* mimeType;
     BView*      (*create)();
+    float       pictureScale;
 };
+
+// the picture of a paper is its first page: larger, so that the title can be made out
+const float kPageScale = 1.75f;
 
 BView* CreateContactView() { return new ContactView(); }
 BView* CreateAccountView() { return new AccountView(); }
@@ -67,16 +72,16 @@ BView* CreateLocationView() { return new PlaceView(false); }
 BView* CreateEventView() { return new EventView(); }
 
 const TemplateSpec kTemplates[] = {
-    { "application/x-person", CreateContactView },
-    { "entity/x-vnd.sen-labs.entity.account", CreateAccountView },
-    { "entity/x-vnd.sen-labs.entity.book", CreateBookView },
-    { "entity/x-vnd.sen-labs.entity.institution", CreateInstitutionView },
-    { "entity/x-vnd.sen-labs.entity.reference", CreateReferenceView },
-    { "entity/x-vnd.sen-labs.entity.person", CreatePersonView },
-    { "document/scientific-paper", CreatePaperView },
-    { "entity/x-vnd.sen-labs.entity.place", CreatePlaceView },
-    { "entity/x-vnd.sen-labs.entity.location", CreateLocationView },
-    { "entity/x-vnd.sen-labs.entity.event", CreateEventView },
+    { "application/x-person", CreateContactView, 1 },
+    { "entity/x-vnd.sen-labs.entity.account", CreateAccountView, 1 },
+    { "entity/x-vnd.sen-labs.entity.book", CreateBookView, 1 },
+    { "entity/x-vnd.sen-labs.entity.institution", CreateInstitutionView, 1 },
+    { "entity/x-vnd.sen-labs.entity.reference", CreateReferenceView, kPageScale },
+    { "entity/x-vnd.sen-labs.entity.person", CreatePersonView, 1 },
+    { "document/scientific-paper", CreatePaperView, kPageScale },
+    { "entity/x-vnd.sen-labs.entity.place", CreatePlaceView, 1 },
+    { "entity/x-vnd.sen-labs.entity.location", CreateLocationView, 1 },
+    { "entity/x-vnd.sen-labs.entity.event", CreateEventView, 1 },
 };
 
 }   // namespace
@@ -287,6 +292,8 @@ status_t ShojiApp::GenerateTemplates() {
         BMessage flat;
         result = view->Archive(&flat);
         delete view;
+        if (result == B_OK && spec.pictureScale != 1)
+            result = flat.AddFloat(SHOJI_FIELD_PICTURE_SCALE, spec.pictureScale);
         if (result != B_OK)
             return result;
 

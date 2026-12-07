@@ -12,6 +12,8 @@
 #define SHOJI_TEMPLATE_VIEW_TYPE "application/x-vnd.sen-labs.shoji.templateView"
 #define SHOJI_TEMPLATE_PATH "shoji/templates"
 #define SHOJI_TEMPLATE_NAME "template.view"
+// float field of the archive of a template, optional: the picture beside the form (the thumbnail of the file, else its icon) is this many times the usual size
+#define SHOJI_FIELD_PICTURE_SCALE "shoji:pictureScale"
 
 class ShojiTemplateView : public ShojiView
 {

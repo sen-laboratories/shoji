@@ -18,8 +18,9 @@ enum LinkKind {
     kPlaceLink,     ///< the text is the name of a place: the enricher of places looks it up (once), makes the place and relates the file to it; the place opens in a window of Shoji
     kTypeLink,      ///< the text is a MIME type (the semantic type, META:TYPE): it is shown in the FileTypes preferences
     kOrcidLink,     ///< the text is an ORCID iD (0000-0002-1825-0097, or its address): the page of the researcher at orcid.org opens in the web browser
-    kOrganizationLink   ///< the text is the name of an organization (the company of a person): its entity (an Organization or an Institution) in the same Library as the file opens in a
+    kOrganizationLink,  ///< the text is the name of an organization (the company of a person): its entity (an Organization or an Institution) in the same Library as the file opens in a
                         ///< window of Shoji; a link only while there is one
+    kAbstractLink       ///< the text is the abstract of a work: the file that holds it (shoji::FindAbstract) opens in its application; a link only while there is one
 };
 
 /**
@@ -69,11 +70,11 @@ class ShojiLinkLabel : public BView {
         virtual BSize       MaxSize();
         virtual BSize       PreferredSize();
 
-        /** the file that the form shows (a link that depends on other files, the organization, looks for them from there) */
+        /** the file that the form shows (a link that depends on other files, the organization or the abstract, looks for them from there) */
         void                SetFile(const entry_ref& file) { fFile = file; fCheckedText = ""; fCheckedFound = false; }
 
     private:
-        /** whether the field has a text that can be followed (for an organization: whether there is one of that name) */
+        /** whether the field has a text that can be followed (for an organization: whether there is one of that name; for an abstract: whether there is a file of it) */
         bool                _Active();
 
         BString             fAttribute;

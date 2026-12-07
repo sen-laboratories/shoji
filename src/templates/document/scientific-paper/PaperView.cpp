@@ -16,7 +16,7 @@ PaperView::PaperView() : FormView("Paper View") {
     AddField("dc:date", B_TRANSLATE("Date"));
     AddField("dc:identifier", B_TRANSLATE("DOI"));
     AddField("dc:subject", B_TRANSLATE("Keywords"));
-    AddField("dc:description", B_TRANSLATE("Abstract"));
+    AddField("abstract", B_TRANSLATE("Abstract"));
     AddField("dc:type", B_TRANSLATE("Kind of work"));
     AddField("schema:url", B_TRANSLATE("Source"));
     AddField("schema:contentUrl", B_TRANSLATE("Full text"));

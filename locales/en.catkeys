@@ -1,4 +1,4 @@
-1	English	application/x-vnd.sen-labs.shoji	3194695884
+1	English	application/x-vnd.sen-labs.shoji	54194676
 Same as	PersonView		Same as
 Quit	ShojiMessageWindow		Quit
 Semantic Type	ShojiWindow		Semantic Type
@@ -6,6 +6,7 @@ Publications	ReferenceView		Publications
 Keywords	PaperView		Keywords
 Location	PersonView		Location
 Service	AccountView		Service
+The abstract of the work, a file of its own beside it: a click on the label opens it.	ShojiWindow		The abstract of the work, a file of its own beside it: a click on the label opens it.
 Attendees	EventView		Attendees
 Address	PlaceView		Address
 '%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%	ShojiWindow		'%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%
@@ -115,6 +116,7 @@ Copy path key	ShojiMessageInspector		Copy path key
 times	ShojiWindow		times
 Groups	PersonView		Groups
 Semantic Type	BookView		Semantic Type
+Abstract	ShojiWindow		Abstract
 Description	PersonView		Description
 Address	ContactView		Address
 Citations	InstitutionView		Citations

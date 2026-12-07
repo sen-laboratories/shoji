@@ -22,7 +22,8 @@ ReferenceView::ReferenceView() : FormColumns("Reference View") {
     AddField("SEN:arxivId", B_TRANSLATE("arXiv"));
     AddField("SEN:openAlexId", B_TRANSLATE("OpenAlex"));
     // what it says, and the places to read it
-    AddField("dc:description", B_TRANSLATE("Abstract"));
+    // (the abstract is a file of its own that the window reads, see shoji::kAbstractField)
+    AddField("abstract", B_TRANSLATE("Abstract"));
     AddField("schema:url", B_TRANSLATE("Source"));
     AddField("schema:contentUrl", B_TRANSLATE("Full text"));
     AddField("SEN:oaStatus", B_TRANSLATE("Open access"));

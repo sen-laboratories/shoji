@@ -38,6 +38,7 @@
 #include <unistd.h>
 
 #include <sen/SenAttributes.h>
+#include <sen/SenOntoPapers.h>
 #include <sen/SenOntoPeople.h>
 #include <sen/SenStripeDialog.h>
 
@@ -46,6 +47,7 @@
 #include "ShojiApp.h"
 #include "ShojiAccounts.h"
 #include "ShojiPublications.h"
+#include "ShojiAbstract.h"
 #include "../templates/FormColumns.h"
 #include "ShojiFormScroller.h"
 #include "ShojiLinkLabel.h"
@@ -191,7 +193,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     panel->GroupLayout()->AddItem(BSpaceLayoutItem::CreateGlue());
 
     BBitmap* full = NULL;
-    BBitmap* picture = LoadPicture(kPictureHeight, &full);
+    BBitmap* picture = LoadPicture(PictureSize(), &full);
     fPictureHeight = picture != NULL ? picture->Bounds().Height() + 1 : 0;
     fStripe = new sen::StripeView(picture, full);
     root->AddView(fStripe);
@@ -264,6 +266,11 @@ ShojiWindow::~ShojiWindow()
     }
 }
 
+float ShojiWindow::PictureSize() const
+{
+    return floorf(kPictureHeight * (fEntityView != NULL ? fEntityView->PictureScale() : 1));
+}
+
 // The thumbnail of the file (the standard attribute Media:Thumbnail, an encoded image, as Tracker and BERT have it),
 // scaled down to the height; else the icon of the file, which is a vector icon and so as sharp as it is large.
 BBitmap* ShojiWindow::LoadPicture(float height, BBitmap** full)
@@ -302,7 +309,7 @@ void ShojiWindow::RefreshPicture()
     if (fStripe == NULL)
         return;
     BBitmap* full = NULL;
-    BBitmap* picture = LoadPicture(kPictureHeight, &full);
+    BBitmap* picture = LoadPicture(PictureSize(), &full);
     fPictureHeight = picture != NULL ? picture->Bounds().Height() + 1 : 0;
     fStripe->SetPicture(picture, full);
     AlignForm();
@@ -462,6 +469,8 @@ void ShojiWindow::MessageReceived(BMessage* message)
                     RefreshAccounts();
                 if (shoji::IsPublicationsAttribute(name))
                     RefreshPublications();
+                if (shoji::IsDescriptionsAttribute(name) || strcmp(name, "dc:description") == 0)
+                    RefreshAbstract();
                 ExternalChange(name);
             }
             break;
@@ -593,6 +602,22 @@ void ShojiWindow::WindowActivated(bool active)
     BWindow::WindowActivated(active);
     if (!active)
         CommitAll();
+    else
+        RefreshAbstract();     // (it may have been edited in its own window meanwhile)
+}
+
+void ShojiWindow::RefreshAbstract()
+{
+    BTextControl* field = dynamic_cast<BTextControl*>(FindControl(shoji::kAbstractField));
+    if (field == NULL)
+        return;
+    const BString text = shoji::ReadAbstract(fRef);
+    fValues.RemoveName(shoji::kAbstractField);
+    fValues.AddString(shoji::kAbstractField, text);
+    if (text != field->Text())
+        field->SetText(text.String());
+    // (the label asks again whether there is a file to open)
+    SetLinkFile(fEntityView->GetView(), fRef);
 }
 
 bool ShojiWindow::IsFileWritable() const
@@ -633,7 +658,23 @@ status_t ShojiWindow::LoadAttributes(const BMessage* mimeAttrInfo, const BMessag
         fAttrs.push_back(semantic);
     }
 
+    // the abstract of a work is not an attribute of it but a file that describes it: shown, never written
+    if (fMimeType == sen::onto::papers::mime::kReference || fMimeType == sen::onto::papers::mime::kScientificPaper) {
+        ShojiAttribute abstract;
+        abstract.name = shoji::kAbstractField;
+        abstract.label = B_TRANSLATE("Abstract");
+        abstract.description = B_TRANSLATE("The abstract of the work, a file of its own beside it: a click on the label opens it.");
+        abstract.type = B_STRING_TYPE;
+        abstract.viewable = true;
+        abstract.editable = false;
+        fAttrs.push_back(abstract);
+    }
+
     for (ShojiAttribute& attr : fAttrs) {
+        if (attr.name == shoji::kAbstractField) {
+            fValues.AddString(attr.name.String(), shoji::ReadAbstract(fRef));
+            continue;
+        }
         BString text;
         result = shoji::LoadAttribute(node, &attr, &text);
         if (result == B_OK) {

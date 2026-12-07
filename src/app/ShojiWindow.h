@@ -47,6 +47,8 @@ class ShojiWindow : public BWindow
         void                ShowUserError(const char* title, const char* message, status_t errorCode);
         status_t            GetMimeTypeForRef(const entry_ref* ref, char* mimeType);
 
+        /** the height of the picture beside the form, as the template wants it */
+        float               PictureSize() const;
         BBitmap*            LoadPicture(float height, BBitmap** full = NULL);
         void                RefreshPicture();
         bool                IsFileWritable() const;
@@ -76,6 +78,8 @@ class ShojiWindow : public BWindow
         void                ExternalChange(const char* name);
         void                RefreshAccounts();
         void                RefreshPublications();
+        /** the abstract of a work again (its file may have been linked or edited) */
+        void                RefreshAbstract();
         void                OpenPublication(const BMessage& data);
         void                AddAccount(const char* account, const char* service);
         void                WireAccount();

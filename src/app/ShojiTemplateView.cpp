@@ -111,6 +111,9 @@ status_t ShojiTemplateView::LookupView(const char* mimeType) {
         return status;
     }
 
+    // (a template of someone else may say anything: kept in what a window can show)
+    fPictureScale = std::min(std::max(archivedViewMsg.GetFloat(SHOJI_FIELD_PICTURE_SCALE, 1), 0.5f), 4.0f);
+
     fView = new BView(&archivedViewMsg);
     printf("template %s unwrapped, view is %s\n", path.Path(), (fView == NULL ? "NULL" : "SET"));
 
