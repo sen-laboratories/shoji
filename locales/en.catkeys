@@ -1,4 +1,4 @@
-1	English	application/x-vnd.sen-labs.shoji	1919478080
+1	English	application/x-vnd.sen-labs.shoji	3194695884
 Same as	PersonView		Same as
 Quit	ShojiMessageWindow		Quit
 Semantic Type	ShojiWindow		Semantic Type
@@ -57,15 +57,14 @@ Semantic Type	EventView		Semantic Type
 Shoji is the default application of %count% file types.	ShojiSettingsWindow		Shoji is the default application of %count% file types.
 Company	PersonView		Company
 Picture credit	PlaceView		Picture credit
-Page	PaperView		Page
 Delete	ShojiListControl		Delete
 No file types	ShojiSettingsWindow		No file types
 Region	PlaceView		Region
 Oh no.	ShojiMessageWindow		Oh no.
 There is nothing to set here.	ShojiMessageView		There is nothing to set here.
 Value…	ShojiListControl		Value…
+Source	PaperView		Source
 Title	ReferenceView		Title
-Page	ReferenceView		Page
 Custom…	ShojiWindow		Custom…
 This does not look like a %service% handle, please verify the correct Service is selected.	ShojiWindow		This does not look like a %service% handle, please verify the correct Service is selected.
 Other names	PlaceView		Other names
@@ -73,6 +72,7 @@ Homepage	InstitutionView		Homepage
 Start	EventView		Start
 Attendance	EventView		Attendance
 Semantic Type	AccountView		Semantic Type
+Full text	PaperView		Full text
 Authors	BookView		Authors
 Phone	InstitutionView		Phone
 Open	ShojiMessageInspector		Open
@@ -82,12 +82,10 @@ Institution Type	InstitutionView		Institution Type
 Shoji opens what it is asked to open (the SEN menus, Open With).	ShojiSettingsWindow		Shoji opens what it is asked to open (the SEN menus, Open With).
 weeks	ShojiWindow		weeks
 Citations	PaperView		Citations
-PDF	PaperView		PDF
 View	ShojiMessageWindow		View
 Description	InstitutionView		Description
 Full name	PersonView		Full name
 Title	PaperView		Title
-PDF	ReferenceView		PDF
 Citations	ReferenceView		Citations
 Country	PlaceView		Country
 Inspector	ShojiMessageWindow		Inspector
@@ -144,6 +142,7 @@ Other names	InstitutionView		Other names
 Title	EventView		Title
 This is not an e-mail address.	ShojiLinkLabel		This is not an e-mail address.
 Hours, minutes and seconds: 01:55:00	ShojiDurationControl		Hours, minutes and seconds: 01:55:00
+Source	ReferenceView		Source
 Photo license	PersonView		Photo license
 Publisher	BookView		Publisher
 Published in	PaperView		Published in
@@ -156,6 +155,7 @@ Topics	InstitutionView		Topics
 Failed to resolve input file.	ShojiApp		Failed to resolve input file.
 Keep my change	ShojiWindow		Keep my change
 This is not an address that a web browser can open.	ShojiLinkLabel		This is not an address that a web browser can open.
+Full text	ReferenceView		Full text
 Shoji Settings	ShojiSettingsWindow		Shoji Settings
 Works	InstitutionView		Works
 Never	ShojiWindow		Never

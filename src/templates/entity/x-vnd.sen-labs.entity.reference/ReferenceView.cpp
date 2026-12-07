@@ -23,8 +23,8 @@ ReferenceView::ReferenceView() : FormColumns("Reference View") {
     AddField("SEN:openAlexId", B_TRANSLATE("OpenAlex"));
     // what it says, and the places to read it
     AddField("dc:description", B_TRANSLATE("Abstract"));
-    AddField("schema:url", B_TRANSLATE("Page"));
-    AddField("schema:contentUrl", B_TRANSLATE("PDF"));
+    AddField("schema:url", B_TRANSLATE("Source"));
+    AddField("schema:contentUrl", B_TRANSLATE("Full text"));
     AddField("SEN:oaStatus", B_TRANSLATE("Open access"));
     AddField("SEN:citationCount", B_TRANSLATE("Citations"));
     AddField("dcterms:bibliographicCitation", B_TRANSLATE("Cited as"));
