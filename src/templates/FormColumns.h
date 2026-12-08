@@ -33,6 +33,9 @@ class FormColumns : public BGridView {
         /** a list in the right column, with its label above it: a text field named after the attribute, which Shoji replaces with the control for lists */
         BTextControl*   AddList(const char* attribute, const char* label);
 
+        /** the least width of the text fields of the left column (the column of lists is as wide, see Balance()); without it they get what the window leaves them */
+        void            SetMinFieldWidth(float width);
+
         /** the name of the column of lists */
         static const char* const kListColumn;
 

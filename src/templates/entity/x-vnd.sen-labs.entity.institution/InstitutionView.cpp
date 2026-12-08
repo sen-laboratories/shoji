@@ -10,6 +10,9 @@
 
 
 InstitutionView::InstitutionView() : FormColumns("Institution View") {
+    // names of institutions and their addresses are long: room for them, with the font of the user
+    SetMinFieldWidth(be_plain_font->Size() * 20);
+
     // who it is: the name and the ROR id (bare, the key by which a paper finds its institution)
     AddField("foaf:name", B_TRANSLATE("Full name"));
     AddField("dc:identifier", B_TRANSLATE("ROR"));

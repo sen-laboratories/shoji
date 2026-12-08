@@ -101,6 +101,13 @@ FormColumns::AddList(const char* attribute, const char* label)
 
 
 void
+FormColumns::SetMinFieldWidth(float width)
+{
+    fFields->GridLayout()->SetMinColumnWidth(1, width);
+}
+
+
+void
 FormColumns::Balance(BView* root)
 {
     BView* lists = root != NULL ? root->FindView(kListColumn) : NULL;

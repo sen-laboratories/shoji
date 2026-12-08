@@ -356,7 +356,7 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
 
 ShojiLinkLabel::ShojiLinkLabel(const char* attribute, const char* text, bool rightAligned)
     :
-    BView(NULL, B_WILL_DRAW | B_PULSE_NEEDED),
+    BView(NULL, B_WILL_DRAW | B_PULSE_NEEDED | B_FULL_UPDATE_ON_RESIZE),
     fAttribute(attribute),
     fText(text),
     fHover(false),
