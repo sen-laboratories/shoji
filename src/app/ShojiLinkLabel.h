@@ -20,7 +20,8 @@ enum LinkKind {
     kOrcidLink,     ///< the text is an ORCID iD (0000-0002-1825-0097, or its address): the page of the researcher at orcid.org opens in the web browser
     kOrganizationLink,  ///< the text is the name of an organization (the company of a person): its entity (an Organization or an Institution) in the same Library as the file opens in a
                         ///< window of Shoji; a link only while there is one
-    kAbstractLink       ///< the text is the abstract of a work: the file that holds it (shoji::FindAbstract) opens in its application; a link only while there is one
+    kAbstractLink,      ///< the text is the abstract of a work: the file that holds it (shoji::FindAbstract) opens in its application; a link only while there is one
+    kCitationsLink      ///< the number of citations of a Reference: its citation relations open as a relation folder in the file manager; a link only while the file has some
 };
 
 /**

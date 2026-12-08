@@ -118,7 +118,23 @@ LinkKindOf(const char* attribute, const char* mimeType)
         return kOrganizationLink;
     if (strcmp(attribute, kAbstractField) == 0)
         return kAbstractLink;
+    // (an institution has a count of citations too, but no citation relations)
+    if (strcmp(attribute, sen::onto::papers::attr::kCitationCount) == 0 && (mimeType == NULL || strcmp(mimeType, sen::onto::papers::mime::kReference) == 0))
+        return kCitationsLink;
     return kNoLink;
+}
+
+
+// whether the file has relations of the type Citation (cited by others, or citing them)
+static bool
+HasCitations(const entry_ref& file)
+{
+    BString attribute(sen::onto::papers::mime::kCitation);
+    attribute.RemoveFirst("relation/");
+    attribute.Prepend(sen::attr::kRelationPrefix);
+    BNode node(&file);
+    attr_info info;
+    return node.InitCheck() == B_OK && node.GetAttrInfo(attribute.String(), &info) == B_OK && info.size > 0;
 }
 
 
@@ -299,6 +315,17 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
 {
     if (lookupStarted != NULL)
         *lookupStarted = false;
+    if (kind == kCitationsLink) {
+        // the file manager (Akita) makes the folder of the relations; no answer is waited for, it can take a while (works that are cited become files then)
+        BMessenger tracker("application/x-vnd.Be-TRAK");
+        if (!tracker.IsValid())
+            return B_NOT_INITIALIZED;
+        BMessage open(sen::cmd::kOpenRelationsOfType);
+        open.AddRef(sen::key::kSourceRef, &file);
+        open.AddString(sen::key::kRelationType, sen::onto::papers::mime::kCitation);
+        return tracker.SendMessage(&open);
+    }
+
     BString value(text);
     value.Trim();
     if (value.IsEmpty())
@@ -482,6 +509,9 @@ ShojiLinkLabel::_Active()
 {
     if (Window() == NULL)
         return false;
+    // (what the file has, whatever the number says: a work without a count can be cited by files here)
+    if (fKind == shoji::kCitationsLink)
+        return fFile.name != NULL && shoji::HasCitations(fFile);
     BTextControl* field = dynamic_cast<BTextControl*>(Window()->FindView(fAttribute.String()));
     if (field == NULL)
         return false;

@@ -7,6 +7,7 @@
 
 #include <Alignment.h>
 #include <Bitmap.h>
+#include <Box.h>
 #include <Button.h>
 #include <ControlLook.h>
 #include <CheckBox.h>
@@ -26,6 +27,8 @@
 #include <PopUpMenu.h>
 #include <RadioButton.h>
 #include <Resources.h>
+#include <Screen.h>
+#include <ScrollBar.h>
 #include <ScrollView.h>
 #include <Slider.h>
 #include <SpaceLayoutItem.h>
@@ -100,7 +103,8 @@ enum {
     kMsgTable   = 'MVtb',       // a cell of a table was changed: path, value
     kMsgPopup   = 'MVpu',       // a value was picked from the list that follows a text field: path, value
     kMsgRow     = 'MVrw',       // another row of a table was selected: table
-    kMsgAction  = 'MVac'        // a button (kind `button`) was pressed: path
+    kMsgAction  = 'MVac',       // a button (kind `button`) was pressed: path
+    kMsgTyping  = 'MVty'        // the text of a secret field changed (not kept yet): what depends on it is enabled or not
 };
 
 // the values of a list are written in one string for the list control, separated by this (a value that contains it is quoted)
@@ -260,7 +264,63 @@ bool IsTableKind(const BMessage& attributes, std::string* kind = NULL)
 }
 
 
-// whether a condition of `enabled_when` holds for the fields of a message: `key=value`, several of them with `&` (all hold) and alternatives with `|` (one holds)
+/**
+ * The page of the form, scrolled when it is taller than a good part of the screen: a page that fits makes the window as large as it needs (as without this view), a longer one gets
+ * a scroll bar instead of a window that reaches below the screen. It is the target of a BScrollView.
+ */
+class PageScroller : public BView {
+public:
+    PageScroller(BView* page)
+        :
+        BView("sen:scroller", B_FRAME_EVENTS | B_SUPPORTS_LAYOUT),
+        fPage(page)
+    {
+        SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+        AddChild(page);
+    }
+
+    virtual BSize MinSize()
+    {
+        BSize size = fPage->MinSize();
+        BScreen screen(Window());
+        size.height = std::min(size.height, floorf(screen.Frame().Height() * 0.65f));
+        return size;
+    }
+
+    virtual BSize PreferredSize()
+    {
+        const BSize min = MinSize();
+        const BSize preferred = fPage->PreferredSize();
+        return BSize(std::max(preferred.width, min.width), min.height);
+    }
+
+    virtual BSize MaxSize() { return BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED); }
+
+    virtual void DoLayout()
+    {
+        const float visible = Bounds().Height();
+        const float height = std::max(visible, fPage->MinSize().height);
+        fPage->MoveTo(0, 0);
+        fPage->ResizeTo(Bounds().Width(), height);
+        if (BScrollBar* bar = ScrollBar(B_VERTICAL)) {
+            bar->SetRange(0, height - visible);
+            bar->SetProportion((visible + 1) / (height + 1));
+            bar->SetSteps(be_plain_font->Size() * 2, visible);
+        }
+    }
+
+    virtual void FrameResized(float width, float height)
+    {
+        BView::FrameResized(width, height);
+        DoLayout();
+    }
+
+private:
+    BView*  fPage;
+};
+
+
+// whether a condition of `enabled_when` holds for the fields of a message: `key=value` (or `key!=value`), several of them with `&` (all hold) and alternatives with `|` (one holds)
 bool ConditionHolds(const std::string& condition, const BMessage& message)
 {
     for (size_t from = 0; from <= condition.size(); ) {
@@ -278,9 +338,11 @@ bool ConditionHolds(const std::string& condition, const BMessage& message)
             const std::string term = alternative.substr(start, stop - start);
             start = stop + 1;
             const size_t equals = term.find('=');
+            // (`key!=value`: the field has another value)
+            const bool negated = equals != std::string::npos && equals > 0 && term[equals - 1] == '!';
             std::string have;
             all = equals != std::string::npos
-                && GetText(message, EscapeSegment(term.substr(0, equals)), &have) == B_OK && have == term.substr(equals + 1);
+                && GetText(message, EscapeSegment(term.substr(0, negated ? equals - 1 : equals)), &have) == B_OK && (have == term.substr(equals + 1)) != negated;
         }
         if (all)
             return true;
@@ -374,7 +436,7 @@ ShojiMessageView::ShojiMessageView(const char* name)
 
     fSplit = new BSplitView(B_HORIZONTAL, 0);
     fSplit->AddChild(fTreeScroll, 0.25f);
-    fSplit->AddChild(fPaneHolder, 0.75f);
+    fSplit->AddChild(new BScrollView("sen:page scroll", new PageScroller(fPaneHolder), 0, false, true, B_NO_BORDER), 0.75f);
     GroupLayout()->AddView(fSplit);
 
     fPane = new BGridView("sen:empty");
@@ -600,6 +662,17 @@ void ShojiMessageView::MessageReceived(BMessage* message)
                     _AnswerDefault(path);
                 break;
             }
+            // (a link button with an address of its own: the page is opened, there is nothing to ask the owner)
+            if (message->FindString("path", &path) == B_OK) {
+                const BMessage attributes = _SchemaOf(_SchemaKey(path));
+                const char* link;
+                if (attributes.FindString(form::kAttrLink, &link) == B_OK) {
+                    BUrl url(link, true);
+                    if (url.IsValid())
+                        url.OpenWithPreferredApplication();
+                    break;
+                }
+            }
             if (message->FindString("path", &path) == B_OK && fTarget.IsValid()) {
                 BMessage action(form::kAction);
                 action.AddString(form::kFieldPath, path);
@@ -636,10 +709,17 @@ void ShojiMessageView::MessageReceived(BMessage* message)
             const char* path;
             BCheckBox* control;
             if (message->FindString("path", &path) == B_OK
-                    && (control = dynamic_cast<BCheckBox*>(ControlFor(path))) != NULL)
-                _ControlChanged(path, control->Value() == B_CONTROL_ON ? "true" : "false");
+                    && (control = dynamic_cast<BCheckBox*>(ControlFor(path))) != NULL) {
+                const bool on = control->Value() == B_CONTROL_ON;
+                // (a click on a check box leaves the focus in the field that is typed in: that is kept first, the box may depend on it)
+                CommitPending();
+                _ControlChanged(path, on ? "true" : "false");
+            }
             break;
         }
+        case kMsgTyping:
+            _UpdateEnabled();
+            break;
         case kMsgChoice:
         {
             const char* path;
@@ -957,6 +1037,25 @@ void ShojiMessageView::_ShowNode(const std::string& path)
 }
 
 
+// The form follows the window: the pane is as wide as the window lets it be. What limits it are the controls that are only as wide as they need to be (a button, a label, a menu bar): the layout
+// takes the smallest maximum of a column. They keep their size and stay at the left of their column, and the controls that can use more width (the menus, the text fields and the
+// tables, which have the alignment "full width") take the rest.
+static void StretchControls(BGridLayout* layout)
+{
+    for (int32 i = 0; i < layout->CountItems(); i++) {
+        BLayoutItem* item = layout->BLayout::ItemAt(i);
+        const BSize limit = item->MaxSize();
+        if (limit.width >= B_SIZE_UNLIMITED / 2)
+            continue;
+        const BAlignment alignment = item->Alignment();
+        item->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+        if (alignment.horizontal != B_ALIGN_USE_FULL_WIDTH && alignment.horizontal != B_ALIGN_LEFT)
+            item->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, alignment.vertical));
+    }
+    layout->SetColumnWeight(1, 100.0f);
+}
+
+
 void ShojiMessageView::_FillPane(BGridView* pane, const std::string& node)
 {
     BGridLayout* layout = pane->GridLayout();
@@ -1047,11 +1146,47 @@ void ShojiMessageView::_FillPane(BGridView* pane, const std::string& node)
         }
         std::stable_sort(shown.begin(), shown.end(), [](const Shown& a, const Shown& b) { return a.order < b.order; });
 
+        // fields of the same group stand in a box with that title
+        BGridView* group = NULL;
+        std::string groupName;
+        int32 groupRow = 0;
+        std::vector<BGridLayout*> groups;
         for (const Shown& item : shown) {
+            const std::string name = _SchemaOf(ChildPath(key, item.field.name)).GetString(form::kAttrGroup, "");
+            if (!name.empty() && !item.table) {
+                if (group == NULL || name != groupName) {
+                    group = new BGridView("sen:group", B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING);
+                    group->GridLayout()->SetInsets(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING, B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING);
+                    groups.push_back(group->GridLayout());
+                    BBox* box = new BBox("sen:box");
+                    box->SetLabel(name.c_str());
+                    box->AddChild(group);
+                    box->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+                    layout->AddView(box, 0, row++, 2, 1);
+                    groupName = name;
+                    groupRow = 0;
+                }
+                _AddField(group, &groupRow, node, key, item.field, message);
+                continue;
+            }
+            group = NULL;
             if (item.table)
                 _AddTable(pane, &row, node, key, item.field.name, item.kind);
             else
                 _AddField(pane, &row, node, key, item.field, message);
+        }
+        // the controls start at the same place in all boxes
+        float labels = 0;
+        for (BGridLayout* each : groups) {
+            for (int32 i = 0; i < each->CountRows(); i++) {
+                BLayoutItem* label = each->ItemAt(0, i);
+                if (label != NULL && label != each->ItemAt(1, i))
+                    labels = std::max(labels, label->PreferredSize().width);
+            }
+        }
+        for (BGridLayout* each : groups) {
+            each->SetMinColumnWidth(0, labels);
+            StretchControls(each);
         }
     }
 
@@ -1060,20 +1195,7 @@ void ShojiMessageView::_FillPane(BGridView* pane, const std::string& node)
         note->SetHighUIColor(B_PANEL_TEXT_COLOR, B_DARKEN_1_TINT);
         layout->AddView(note, 0, row++, 2, 1);
     }
-    // The form follows the window: the pane is as wide as the window lets it be. What limits it are the controls that are only as wide as they need to be (a button, a label, a menu bar): the layout
-    // takes the smallest maximum of a column. They keep their size and stay at the left of their column, and the controls that can use more width (the menus, the text fields and the
-    // tables, which have the alignment "full width") take the rest.
-    for (int32 i = 0; i < layout->CountItems(); i++) {
-        BLayoutItem* item = layout->BLayout::ItemAt(i);
-        const BSize limit = item->MaxSize();
-        if (limit.width >= B_SIZE_UNLIMITED / 2)
-            continue;
-        const BAlignment alignment = item->Alignment();
-        item->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-        if (alignment.horizontal != B_ALIGN_USE_FULL_WIDTH && alignment.horizontal != B_ALIGN_LEFT)
-            item->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, alignment.vertical));
-    }
-    layout->SetColumnWeight(1, 100.0f);
+    StretchControls(layout);
     // keep the rows together at the top
     layout->AddItem(BSpaceLayoutItem::CreateGlue(), 0, row, 2, 1);
     layout->SetRowWeight(row, 100.0f);
@@ -1540,6 +1662,7 @@ BTextControl* ShojiMessageView::_PlainTextControl(const std::string& path, const
     if (secret) {
         control->TextView()->HideTyping(true);
         control->SetText(text.c_str());
+        control->SetModificationMessage(new BMessage(kMsgTyping));
     }
     control->SetEnabled(fEditable);
     if (help != NULL)
@@ -2210,6 +2333,12 @@ void ShojiMessageView::_UpdateEnabled()
         return;
     const std::string key = fNode.empty() ? std::string() : _SchemaKey(fNode);
     const std::vector<Known>& known = fKnown[fNode];
+    // (a rule sees what is in the text fields now, also what is not kept yet: a switch that needs a key can be used as soon as one is typed)
+    for (size_t i = 0; i < known.size(); i++) {
+        BTextControl* typed = dynamic_cast<BTextControl*>(ControlFor(ChildPath(fNode, known[i].name).c_str()));
+        if (typed != NULL)
+            message.ReplaceString(known[i].name.c_str(), typed->Text());
+    }
     for (size_t i = 0; i < known.size(); i++) {
         const BMessage attributes = _SchemaOf(ChildPath(key, known[i].name));
         const char* rule = NULL;

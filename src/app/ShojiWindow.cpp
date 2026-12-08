@@ -441,7 +441,10 @@ void ShojiWindow::MessageReceived(BMessage* message)
             // the label of a field was clicked (the homepage: the web browser; the location: the place enricher): what the field says now is followed
             const char* name = NULL;
             BTextControl* field = message->FindString("attribute", &name) == B_OK ? dynamic_cast<BTextControl*>(FindControl(name)) : NULL;
-            if (field != NULL && message->GetBool("search", false)) {
+            if (name != NULL && shoji::LinkKindOf(name, fMimeType.String()) == shoji::kCitationsLink) {
+                // (not what the field says: the relations of the file)
+                shoji::OpenLink(shoji::kCitationsLink, "", fRef);
+            } else if (field != NULL && message->GetBool("search", false)) {
                 // the source of a Reference is not known yet: the web is searched for it, with the title as the form shows it now
                 BTextControl* title = dynamic_cast<BTextControl*>(FindControl("dc:title"));
                 shoji::SearchForSource(title != NULL ? title->Text() : "", fRef);

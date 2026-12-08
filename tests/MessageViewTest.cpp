@@ -16,6 +16,9 @@
 #include "ShojiTableControl.h"
 
 #include <Application.h>
+#include <Box.h>
+#include <Screen.h>
+#include <ScrollBar.h>
 #include <Button.h>
 #include <CheckBox.h>
 #include <File.h>
@@ -1282,6 +1285,86 @@ TestTables(TestWindow* w)
 }
 
 
+// a service with a required key: the switch is held back until there is a key (also one that is only typed), what is typed is kept when the switch is clicked, and a link button does not ask the owner
+static void
+TestKeyService(TestWindow* w)
+{
+    BMessage settings, schema;
+    settings.AddBool("search", false);
+    settings.AddString("search_key", "");
+    settings.AddBool("search_key_get", false);
+    BMessage toggle;
+    toggle.AddString(form::kAttrLabel, "Search (key required)");
+    toggle.AddString(form::kAttrEnabledWhen, "search_key!=|search=true");
+    schema.AddMessage("search", &toggle);
+    BMessage key;
+    key.AddString(form::kAttrKind, form::kKindSecret);
+    key.AddString(form::kAttrBeside, "search");
+    schema.AddMessage("search_key", &key);
+    BMessage link;
+    link.AddString(form::kAttrLabel, "Get key");
+    link.AddString(form::kAttrKind, form::kKindButton);
+    link.AddString(form::kAttrBeside, "search_key");
+    link.AddString(form::kAttrLink, "");		// (no address: nothing is opened in a test)
+    schema.AddMessage("search_key_get", &link);
+    toggle.AddString(form::kAttrGroup, "Web search");		// (the line stands in a box)
+    schema.ReplaceMessage("search", &toggle);
+    w->view->SetData(settings, &schema, NULL);
+    w->Settle();
+
+    BCheckBox* box = dynamic_cast<BCheckBox*>(w->view->ControlFor("search"));
+    BTextControl* field = TextField(w, "search_key");
+    BButton* get = dynamic_cast<BButton*>(w->view->ControlFor("search_key_get"));
+    CHECK(box != NULL && field != NULL && get != NULL);
+    if (box == NULL || field == NULL || get == NULL)
+        return;
+    BBox* frame = NULL;
+    for (BView* parent = field->Parent(); parent != NULL && frame == NULL; parent = parent->Parent())
+        frame = dynamic_cast<BBox*>(parent);
+    CHECK(frame != NULL && strcmp(frame->Label(), "Web search") == 0);
+    CHECK(!box->IsEnabled());
+    w->Reset();
+    field->SetText("abc");		// (typed, not kept)
+    w->Settle();
+    CHECK(box->IsEnabled() && w->changed == 0);
+    box->SetValue(B_CONTROL_ON);
+    box->Invoke();
+    w->Settle();
+    CHECK(w->Text("search_key") == "abc" && w->Text("search") == "true" && w->changed == 2);
+    w->Type("search_key", "");
+    CHECK(box->IsEnabled());		// (it is on: it can be switched off)
+    box->SetValue(B_CONTROL_OFF);
+    box->Invoke();
+    w->Settle();
+    CHECK(!box->IsEnabled() && w->Text("search") == "false");
+    w->Reset();
+    get->Invoke();
+    w->Settle();
+    CHECK(w->actions == 0 && w->changed == 0);
+}
+
+
+// a page that is longer than the screen is scrolled: the window stays on the screen
+static void
+TestLongPage(TestWindow* w)
+{
+    BMessage settings;
+    for (int i = 0; i < 80; i++)
+        settings.AddBool((std::string("option") + std::to_string(i)).c_str(), false);
+    w->view->SetData(settings, NULL, NULL);
+    w->Settle();
+    w->Settle();
+    BView* scroller = w->view->FindView("sen:scroller");
+    CHECK(scroller != NULL && scroller->ScrollBar(B_VERTICAL) != NULL);
+    if (scroller == NULL || scroller->ScrollBar(B_VERTICAL) == NULL)
+        return;
+    float low = 0, high = 0;
+    scroller->ScrollBar(B_VERTICAL)->GetRange(&low, &high);
+    CHECK(high > 0);
+    CHECK(w->Frame().Height() < BScreen(w).Frame().Height());
+}
+
+
 int main(int argc, char** argv)
 {
     BApplication app("application/x-vnd.sen-labs.shoji-message-view-test");
@@ -1345,6 +1428,8 @@ int main(int argc, char** argv)
     TestReorder(window);
     TestEmptyAndBusy(window);
     TestBinding(window);
+    TestKeyService(window);
+    TestLongPage(window);
     TestPopup(window);
     window->Quit();
     TestNoTree();
