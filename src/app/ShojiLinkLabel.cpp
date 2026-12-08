@@ -14,6 +14,7 @@
 #include <Messenger.h>
 #include <MimeType.h>
 #include <Node.h>
+#include <NodeInfo.h>
 #include <Path.h>
 #include <Query.h>
 #include <Roster.h>
@@ -28,11 +29,13 @@
 #include <sen/SenMessages.h>
 #include <sen/SenContexts.h>
 #include <sen/SenLibrary.h>
+#include <sen/SenOntoPapers.h>
 #include <sen/SenOntoPeople.h>
 #include <sen/SenOntoSpatial.h>
 #include <sen/SenTrash.h>
 
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 #include <string>
 #include <vector>
@@ -217,6 +220,59 @@ FindOrganization(const entry_ref& file, const char* name, entry_ref* organizatio
 }
 
 
+// a text as a part of an address: every byte that is not a letter, a digit or one of -._~ as %XX. Not BUrl::UrlEncode(), which writes %FFFF for the bytes of letters outside ASCII
+// (see sento/docs/haiku-issues.md)
+static BString
+EncodeForAddress(const BString& text)
+{
+    BString encoded;
+    for (int32 i = 0; i < text.Length(); i++) {
+        const unsigned char c = text[i];
+        if (c < 0x80 && (isalnum(c) || strchr("-._~", c) != NULL)) {
+            encoded << (char)c;
+        } else {
+            char hex[4];
+            snprintf(hex, sizeof(hex), "%%%02X", c);
+            encoded << hex;
+        }
+    }
+    return encoded;
+}
+
+
+status_t
+SearchForSource(const char* title, const entry_ref& file)
+{
+    BString words(title);
+    words.Trim();
+    if (words.IsEmpty())
+        words = file.name;
+    words.ReplaceAll("\"", "");
+    BString query;
+    query << "\"" << words << "\"";
+
+    // (the first of the authors, "J. Pachocki, A. N. Other": the last word of the name)
+    BString authors;
+    BNode node(&file);
+    if (node.ReadAttrString("dc:creator", &authors) == B_OK) {
+        const int32 comma = authors.FindFirst(',');
+        if (comma >= 0)
+            authors.Truncate(comma);
+        authors.Trim();
+        const int32 space = authors.FindLast(' ');
+        if (space >= 0)
+            authors.Remove(0, space + 1);
+        if (!authors.IsEmpty())
+            query << " " << authors;
+    }
+
+    BString address("https://duckduckgo.com/?q=");
+    address << EncodeForAddress(query);
+    BUrl url(address, true);
+    return url.OpenWithPreferredApplication();
+}
+
+
 bool
 OpenLinkedPlace(const entry_ref& file, const char* text)
 {
@@ -363,10 +419,20 @@ ShojiLinkLabel::ShojiLinkLabel(const char* attribute, const char* text, bool rig
     fWasActive(false),
     fRightAligned(rightAligned),
     fKind(shoji::LinkKindOf(attribute)),
-    fCheckedFound(false)
+    fCheckedFound(false),
+    fSearchable(false),
+    fSearched(false)
 {
     SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
     SetExplicitAlignment(BAlignment(rightAligned ? B_ALIGN_RIGHT : B_ALIGN_LEFT, B_ALIGN_VERTICAL_CENTER));
+}
+
+
+// what the label of an empty source says
+static const char*
+SearchText()
+{
+    return B_TRANSLATE("Find source");
 }
 
 
@@ -375,6 +441,39 @@ ShojiLinkLabel::AttachedToWindow()
 {
     BView::AttachedToWindow();
     fWasActive = _Active();
+    fSearched = false;
+}
+
+
+void
+ShojiLinkLabel::SetFile(const entry_ref& file)
+{
+    fFile = file;
+    fCheckedText = "";
+    fCheckedFound = false;
+
+    char type[B_MIME_TYPE_LENGTH] = "";
+    BNode node(&file);
+    fSearchable = fAttribute == "schema:url" && node.InitCheck() == B_OK && BNodeInfo(&node).GetType(type) == B_OK
+        && strcmp(type, sen::onto::papers::mime::kReference) == 0;
+    if (fSearchable) {
+        InvalidateLayout();
+        Invalidate();
+    }
+}
+
+
+bool
+ShojiLinkLabel::_Searches()
+{
+    if (!fSearchable || Window() == NULL)
+        return false;
+    BTextControl* field = dynamic_cast<BTextControl*>(Window()->FindView(fAttribute.String()));
+    if (field == NULL)
+        return false;
+    BString text(field->Text());
+    text.Trim();
+    return text.IsEmpty();
 }
 
 
@@ -404,7 +503,9 @@ ShojiLinkLabel::_Active()
 void
 ShojiLinkLabel::Draw(BRect)
 {
-    const bool active = _Active();
+    const bool searches = _Searches();
+    const bool active = searches || _Active();
+    const char* text = searches ? SearchText() : fText.String();
     BFont font;
     GetFont(&font);
     font.SetFace(active ? B_UNDERSCORE_FACE : B_REGULAR_FACE);
@@ -415,8 +516,8 @@ ShojiLinkLabel::Draw(BRect)
 
     font_height height;
     font.GetHeight(&height);
-    const float width = font.StringWidth(fText.String());
-    DrawString(fText.String(), BPoint(fRightAligned ? Bounds().right - width : 0,
+    const float width = font.StringWidth(text);
+    DrawString(text, BPoint(fRightAligned ? Bounds().right - width : 0,
         floorf((Bounds().Height() - (height.ascent + height.descent)) / 2 + height.ascent)));
 }
 
@@ -424,7 +525,7 @@ ShojiLinkLabel::Draw(BRect)
 void
 ShojiLinkLabel::MouseMoved(BPoint where, uint32 transit, const BMessage* dragMessage)
 {
-    const bool active = _Active();
+    const bool active = _Searches() || _Active();
     const bool inside = transit != B_EXITED_VIEW && transit != B_OUTSIDE_VIEW;
     // the cursor of a link while there is something to follow, else the one of the system
     BCursor cursor(inside && active ? B_CURSOR_ID_FOLLOW_LINK : B_CURSOR_ID_SYSTEM_DEFAULT);
@@ -444,9 +545,11 @@ ShojiLinkLabel::MouseDown(BPoint where)
     int32 buttons = 0;
     if (current != NULL)
         current->FindInt32("buttons", &buttons);
-    if (_Active() && (buttons & B_PRIMARY_MOUSE_BUTTON) != 0) {
+    const bool searches = _Searches();
+    if ((searches || _Active()) && (buttons & B_PRIMARY_MOUSE_BUTTON) != 0) {
         BMessage clicked(kClicked);
         clicked.AddString("attribute", fAttribute.String());
+        clicked.AddBool("search", searches);
         Window()->PostMessage(&clicked);
         return;
     }
@@ -459,8 +562,11 @@ ShojiLinkLabel::Pulse()
 {
     // the field was edited: the label is a link now (or no longer)
     const bool active = _Active();
-    if (active != fWasActive) {
+    const bool searches = _Searches();
+    if (active != fWasActive || searches != fSearched) {
         fWasActive = active;
+        fSearched = searches;
+        SetToolTip(searches ? B_TRANSLATE("Searches the web for the title and the author. Enter the address of the page here, then enrich.") : NULL);
         Invalidate();
     }
 }
@@ -487,5 +593,8 @@ ShojiLinkLabel::PreferredSize()
     GetFont(&font);
     font_height height;
     font.GetHeight(&height);
-    return BSize(ceilf(font.StringWidth(fText.String())) + 1, ceilf(height.ascent + height.descent + height.leading));
+    float width = font.StringWidth(fText.String());
+    if (fSearchable)    // (room for both texts: the form does not move when the field is filled)
+        width = max_c(width, font.StringWidth(SearchText()));
+    return BSize(ceilf(width) + 1, ceilf(height.ascent + height.descent + height.leading));
 }

@@ -35,6 +35,12 @@ LinkKind LinkKindOf(const char* attribute, const char* mimeType = NULL);
  */
 status_t OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupStarted = NULL);
 
+/**
+ * Searches the web for the page of a work whose source is not known: the @p title and the family name of the first author in @p file, in the web browser of the user. Nothing is read back:
+ * the user enters the address of the page as the source, from which the enricher of papers reads.
+ */
+status_t SearchForSource(const char* title, const entry_ref& file);
+
 /** Opens the place that @p file was linked to for @p text in a window of its own; false if there is none (yet). */
 bool OpenLinkedPlace(const entry_ref& file, const char* text);
 
@@ -53,6 +59,7 @@ bool IsRelationAttribute(const char* attribute);
 /**
  * The label of a field that links somewhere: shown as a link (the color and the underline that Haiku has for links) with the cursor of a link while the field has a text to follow;
  * without a text it is a label as any other. A click posts SHOJI_MSG_LINK_CLICKED with the name of the attribute to the window, which opens the link (shoji::OpenLink).
+ * The source of a Reference is the exception: without a text its label reads "Find source" and searches the web (the message has "search" set, see shoji::SearchForSource).
  */
 class ShojiLinkLabel : public BView {
     public:
@@ -71,11 +78,13 @@ class ShojiLinkLabel : public BView {
         virtual BSize       PreferredSize();
 
         /** the file that the form shows (a link that depends on other files, the organization or the abstract, looks for them from there) */
-        void                SetFile(const entry_ref& file) { fFile = file; fCheckedText = ""; fCheckedFound = false; }
+        void                SetFile(const entry_ref& file);
 
     private:
         /** whether the field has a text that can be followed (for an organization: whether there is one of that name; for an abstract: whether there is a file of it) */
         bool                _Active();
+        /** whether the label offers a search instead: the source of a Reference, while the field is empty */
+        bool                _Searches();
 
         BString             fAttribute;
         BString             fText;
@@ -86,4 +95,6 @@ class ShojiLinkLabel : public BView {
         entry_ref           fFile;
         BString             fCheckedText;   // the text that the organization was looked for last (a query per change of the text, not per pulse)
         bool                fCheckedFound;
+        bool                fSearchable;    // the file is a Reference and this is the label of its source
+        bool                fSearched;      // what _Searches() said last (the label changes with it)
 };
