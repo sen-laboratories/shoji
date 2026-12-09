@@ -8,10 +8,12 @@
 #include <GridLayout.h>
 #include <GroupLayout.h>
 #include <GroupView.h>
+#include <SpaceLayoutItem.h>
 #include <StringView.h>
 #include <TextControl.h>
 
 #include <algorithm>
+#include <set>
 #include <string.h>
 
 const char* const FormColumns::kListColumn = "list-column";
@@ -107,6 +109,35 @@ FormColumns::SetMinFieldWidth(float width)
 }
 
 
+/**
+ * A column of a grid is no wider than the smallest of the maximum widths in it: one control that does not stretch (a date) would hold every field at its width, and the
+ * room that a wider window has is left empty. Such a control gets a view around it that does stretch, and stays at the left of it.
+ */
+static void
+LetFieldsGrow(BView* form)
+{
+    BGridLayout* grid = form != NULL ? dynamic_cast<BGridLayout*>(form->GetLayout()) : NULL;
+    if (grid == NULL)
+        return;
+    // (for a cell that is covered by what spans both columns, a list, BGridLayout::ItemAt() returns a mark that is no item: only what is among the items is one)
+    std::set<BLayoutItem*> items;
+    BLayout* layout = grid;
+    for (int32 index = 0; index < layout->CountItems(); index++)
+        items.insert(layout->ItemAt(index));
+    for (int32 row = 0; row < grid->CountRows(); row++) {
+        BLayoutItem* item = grid->ItemAt(1, row);
+        BView* field = items.count(item) > 0 ? item->View() : NULL;
+        if (field == NULL || field->MaxSize().width >= B_SIZE_UNLIMITED || !grid->RemoveView(field))
+            continue;
+        BGroupView* cell = new BGroupView(B_HORIZONTAL, 0);
+        cell->SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+        cell->GroupLayout()->AddView(field);
+        cell->GroupLayout()->AddItem(BSpaceLayoutItem::CreateGlue());
+        grid->AddView(cell, 1, row);
+    }
+}
+
+
 void
 FormColumns::Balance(BView* root)
 {
@@ -115,8 +146,11 @@ FormColumns::Balance(BView* root)
     BGridLayout* grid = parent != NULL ? dynamic_cast<BGridLayout*>(parent->GetLayout()) : NULL;
     BLayoutItem* fieldsItem = grid != NULL ? grid->ItemAt(0, 0) : NULL;
     BView* fields = fieldsItem != NULL ? fieldsItem->View() : NULL;
-    if (fields == NULL)
+    if (fields == NULL) {
+        LetFieldsGrow(root);    // a form of one column
         return;
+    }
+    LetFieldsGrow(fields);
 
     // the fields keep their height (a form does not spread its rows), the lists take the height of the row
     fields->SetExplicitAlignment(BAlignment(B_ALIGN_USE_FULL_WIDTH, B_ALIGN_TOP));

@@ -39,7 +39,7 @@ class FormColumns : public BGridView {
         /** the name of the column of lists */
         static const char* const kListColumn;
 
-        /** both columns as wide as the wider one needs, the fields at the top of theirs; at run time, after the lists are in place and again once the form is in its window, where the fields get their final width (nothing for a form of one column) */
+        /** both columns as wide as the wider one needs, the fields at the top of theirs; at run time, after the lists are in place and again once the form is in its window, where the fields get their final width. In a form of one or two columns, a control that does not stretch (a date) no longer keeps the other fields from growing with the window */
         static void     Balance(BView* root);
         /** whether a view is in the column of lists */
         static bool     InListColumn(BView* view);
