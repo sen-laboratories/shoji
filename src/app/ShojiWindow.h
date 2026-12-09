@@ -78,6 +78,9 @@ class ShojiWindow : public BWindow
         void                ExternalChange(const char* name);
         void                RefreshAccounts();
         void                RefreshPublications();
+        /** "3 on this computer": the citations of the file as its relations have them, "" for none */
+        BString             CitationsText(const BString& stored);
+        void                RefreshCitations();
         /** the abstract of a work again (its file may have been linked or edited) */
         void                RefreshAbstract();
         void                OpenPublication(const BMessage& data);

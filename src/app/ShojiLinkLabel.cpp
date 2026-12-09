@@ -125,16 +125,37 @@ LinkKindOf(const char* attribute, const char* mimeType)
 }
 
 
-// whether the file has relations of the type Citation (cited by others, or citing them)
-static bool
-HasCitations(const entry_ref& file)
+static BString
+CitationsAttribute()
 {
     BString attribute(sen::onto::papers::mime::kCitation);
     attribute.RemoveFirst("relation/");
     attribute.Prepend(sen::attr::kRelationPrefix);
+    return attribute;
+}
+
+
+bool
+IsCitationsAttribute(const char* attribute)
+{
+    return attribute != NULL && CitationsAttribute() == attribute;
+}
+
+
+int32
+CountCitations(const entry_ref& file)
+{
+    const BString attribute = CitationsAttribute();
     BNode node(&file);
     attr_info info;
-    return node.InitCheck() == B_OK && node.GetAttrInfo(attribute.String(), &info) == B_OK && info.size > 0;
+    if (node.InitCheck() != B_OK || node.GetAttrInfo(attribute.String(), &info) != B_OK || info.size <= 0)
+        return 0;
+    std::vector<char> buffer(info.size);
+    BMessage relations;
+    if (node.ReadAttr(attribute.String(), info.type, 0, buffer.data(), info.size) != info.size || relations.Unflatten(buffer.data()) != B_OK)
+        return 0;
+    // (one field for each related file, named after its id)
+    return relations.CountNames(B_MESSAGE_TYPE);
 }
 
 
@@ -511,7 +532,7 @@ ShojiLinkLabel::_Active()
         return false;
     // (what the file has, whatever the number says: a work without a count can be cited by files here)
     if (fKind == shoji::kCitationsLink)
-        return fFile.name != NULL && shoji::HasCitations(fFile);
+        return fFile.name != NULL && shoji::CountCitations(fFile) > 0;
     BTextControl* field = dynamic_cast<BTextControl*>(Window()->FindView(fAttribute.String()));
     if (field == NULL)
         return false;

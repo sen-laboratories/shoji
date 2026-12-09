@@ -1,12 +1,12 @@
-1	English	application/x-vnd.sen-labs.shoji	54194676
+1	English	application/x-vnd.sen-labs.shoji	1391369567
 Same as	PersonView		Same as
 Quit	ShojiMessageWindow		Quit
 Semantic Type	ShojiWindow		Semantic Type
 Publications	ReferenceView		Publications
 Keywords	PaperView		Keywords
 Location	PersonView		Location
-Service	AccountView		Service
 The abstract of the work, a file of its own beside it: a click on the label opens it.	ShojiWindow		The abstract of the work, a file of its own beside it: a click on the label opens it.
+Service	AccountView		Service
 Attendees	EventView		Attendees
 Address	PlaceView		Address
 '%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%	ShojiWindow		'%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%
@@ -91,6 +91,7 @@ Citations	ReferenceView		Citations
 Country	PlaceView		Country
 Inspector	ShojiMessageWindow		Inspector
 days	ShojiWindow		days
+%total% (%count% local)	ShojiWindow		%total% (%count% local)
 Accounts	PersonView		Accounts
 Settings…	ShojiMessageWindow		Settings…
 After	ShojiWindow		After
@@ -110,6 +111,7 @@ Description	PlaceView		Description
 File	ShojiMessageWindow		File
 The value is not valid for this attribute, the previous one has been restored.	ShojiWindow		The value is not valid for this attribute, the previous one has been restored.
 About Shoji	ShojiWindow		About Shoji
+%count% local	ShojiWindow		%count% local
 Cited as	ReferenceView		Cited as
 Revert to defaults	ShojiSettingsWindow		Revert to defaults
 Copy path key	ShojiMessageInspector		Copy path key
@@ -158,6 +160,7 @@ Failed to resolve input file.	ShojiApp		Failed to resolve input file.
 Keep my change	ShojiWindow		Keep my change
 This is not an address that a web browser can open.	ShojiLinkLabel		This is not an address that a web browser can open.
 Full text	ReferenceView		Full text
+Find source	ShojiLinkLabel		Find source
 Shoji Settings	ShojiSettingsWindow		Shoji Settings
 Works	InstitutionView		Works
 Never	ShojiWindow		Never
@@ -178,8 +181,8 @@ Nickname	PersonView		Nickname
 Groups	ContactView		Groups
 On	ShojiWindow	the last day of a repeat	On
 Date	ReferenceView		Date
-Detail: %detail%	ShojiWindow		Detail: %detail%
 Picture license	PlaceView		Picture license
+Detail: %detail%	ShojiWindow		Detail: %detail%
 Every	ShojiWindow		Every
 Longitude	PlaceView		Longitude
 Description	AccountView		Description
@@ -205,6 +208,7 @@ Duration	EventView		Duration
 Kind of work	ReferenceView		Kind of work
 City	ContactView		City
 Semantic Type	ReferenceView		Semantic Type
+Searches the web for the title and the author. Enter the address of the page here, then enrich.	ShojiLinkLabel		Searches the web for the title and the author. Enter the address of the page here, then enrich.
 Could not store the value of '%label%'.\n	ShojiWindow		Could not store the value of '%label%'.\n
 Oh no.	ShojiWindow		Oh no.
 Replaces the application of those types, e.g. People for the contacts.	ShojiSettingsWindow		Replaces the application of those types, e.g. People for the contacts.

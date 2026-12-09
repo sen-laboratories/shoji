@@ -476,6 +476,8 @@ void ShojiWindow::MessageReceived(BMessage* message)
                     RefreshAccounts();
                 if (shoji::IsPublicationsAttribute(name))
                     RefreshPublications();
+                if (shoji::IsCitationsAttribute(name))
+                    RefreshCitations();
                 if (shoji::IsDescriptionsAttribute(name) || strcmp(name, "dc:description") == 0)
                     RefreshAbstract();
                 ExternalChange(name);
@@ -689,6 +691,17 @@ status_t ShojiWindow::LoadAttributes(const BMessage* mimeAttrInfo, const BMessag
         } else if (result != B_ENTRY_NOT_FOUND) {
             // unsupported or unreadable value: shown, but never overwritten
             attr.editable = false;
+        }
+        // the citations of a Reference also say how many of them are on this computer: "130611 (3 local)", or "3 local" when no source has counted (shown, never stored)
+        if (attr.name == sen::onto::papers::attr::kCitationCount && fMimeType == sen::onto::papers::mime::kReference) {
+            BString stored;
+            fValues.FindString(attr.name.String(), &stored);
+            const BString shown = CitationsText(stored);
+            if (shown != stored) {
+                fValues.RemoveName(attr.name.String());
+                fValues.AddString(attr.name.String(), shown);
+                attr.editable = false;
+            }
         }
         // an entity that was never given a semantic type is what its own type says (a person, an institution): that is shown, as it is, and not stored
         if (attr.name == sen::attr::kType && !fValues.HasString(attr.name.String()) && fMimeType.StartsWith("entity/")) {
@@ -1119,6 +1132,50 @@ void ShojiWindow::RefreshAccounts()
     list->SetEntries(entries);
     if (fScroller != NULL)
         fScroller->Update();
+}
+
+// The count of citations as it is shown: the count of the sources, and how many of the citing works are files on this computer (the relations).
+BString ShojiWindow::CitationsText(const BString& stored)
+{
+    const int32 count = shoji::CountCitations(fRef);
+    if (count == 0)
+        return stored;
+    BString number;
+    number << count;
+    BString text(stored.IsEmpty() ? B_TRANSLATE("%count% local") : B_TRANSLATE("%total% (%count% local)"));
+    text.ReplaceFirst("%total%", stored);
+    text.ReplaceFirst("%count%", number);
+    return text;
+}
+
+void ShojiWindow::RefreshCitations()
+{
+    const char* name = sen::onto::papers::attr::kCitationCount;
+    if (fMimeType != sen::onto::papers::mime::kReference || FindControl(name) == NULL)
+        return;
+    // the count of the sources, as it is stored
+    BString stored;
+    BNode node(&fRef);
+    attr_info info;
+    if (node.GetAttrInfo(name, &info) == B_OK) {
+        int32 value = 0;
+        if (info.type == B_INT32_TYPE && node.ReadAttr(name, B_INT32_TYPE, 0, &value, sizeof(value)) == (ssize_t)sizeof(value))
+            stored << value;
+    }
+    const BString shown = CitationsText(stored);
+    shoji::SetControlValue(FindControl(name), shown.String());
+    fValues.RemoveName(name);
+    if (!shown.IsEmpty())
+        fValues.AddString(name, shown);
+    // (a shown sum is never written back)
+    if (shown != stored) {
+        for (ShojiAttribute& attr : fAttrs) {
+            if (attr.name == name)
+                attr.editable = false;
+        }
+        if (BControl* control = dynamic_cast<BControl*>(FindControl(name)))
+            shoji::SetControlEditable(control, false);
+    }
 }
 
 // The publications of the work (the first list of the column of lists of a Reference): the files that are a version of it, read from the Publication relations of the file. The

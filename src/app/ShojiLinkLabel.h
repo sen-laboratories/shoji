@@ -30,6 +30,11 @@ enum LinkKind {
  */
 LinkKind LinkKindOf(const char* attribute, const char* mimeType = NULL);
 
+/** how many files the file has citation relations with (cited by them, or citing them) */
+int32 CountCitations(const entry_ref& file);
+/** whether a change of this attribute changes them */
+bool IsCitationsAttribute(const char* attribute);
+
 /**
  * What a click on the label of @p attribute does for the text of its field; @p file is the file that the form shows. For a place that was looked up before, the place is opened; if it has to be
  * looked up (the enricher of places works on its own), @p lookupStarted is set and the caller opens the place when the relation to it appears (OpenLinkedPlace).
