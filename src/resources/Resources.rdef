@@ -21,6 +21,12 @@ resource app_version {
 };
 
 
+/* what Shoji opens: the attributes of any file are what it shows (the form of the semantic type or the type of the file, else one generated from the attributes). Declared as a handler of every file
+   (application/octet-stream, the "superhandler" that the Open With window of Akita lists for all files): it is offered under Open With whatever the preferred application is. */
+resource file_types message {
+	"types" = "application/octet-stream"
+};
+
 resource vector_icon {
 	$"6E63696610020002020000003B0000BB0000000000488000483FFF00D9BC9FFF"
 	$"FF9E7353FF020002020000003B0000BB000000000044FFFF49FFFF00D9BC9FFF"

@@ -29,7 +29,7 @@ rm -rf $STAGE
 mkdir -p $STAGE/apps $STAGE/data/shoji/templates $STAGE/data/deskbar/menu/Applications $STAGE/documentation/packages/shoji
 
 cp -a $APP $STAGE/apps/Shoji
-ln -s ../../../../../apps/Shoji $STAGE/data/deskbar/menu/Applications/Shoji
+ln -s ../../../../apps/Shoji $STAGE/data/deskbar/menu/Applications/Shoji
 
 # the templates are archived views: the program makes them (into ./generated of the folder that it is started in)
 work=$(mktemp -d)
