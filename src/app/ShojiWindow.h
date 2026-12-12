@@ -25,6 +25,7 @@ class BMenuBar;
 
 class BGroupView;
 class ShojiFormScroller;
+class ShojiNoteText;
 
 namespace sen {
 class StripeView;
@@ -78,6 +79,13 @@ class ShojiWindow : public BWindow
         float               MenuBarHeight() const;
         float               BlockHeight() const;
 
+        /** the editor of the text of a note, below the form (the template asks for it) */
+        void                AddNoteText(BGroupView* panel);
+        status_t            SaveNoteText();
+        void                AskAboutNoteText();
+        /** sends the messages that the template bound to @p attribute */
+        void                SendBound(const char* attribute);
+
         // changes of the attributes by others (the file is watched)
         void                ExternalChange(const char* name);
         void                RefreshAccounts();
@@ -124,6 +132,9 @@ class ShojiWindow : public BWindow
         BMenuBar*           fMenuBar;
         BGroupView*         fPanel;
         ShojiFormScroller*  fScroller;
+        ShojiNoteText*      fNoteText;
+        BView*              fNoteScroll;
+        bool                fAskingText;        // the user is asked about a text that others changed
         float               fPictureHeight;
         sen::StripeView*    fStripe;            // the picture on the left, which is replaced when the thumbnail of the file is written (the place enricher does that a moment after the window was opened)
         BString             fMimeType;          // the type of the file shown

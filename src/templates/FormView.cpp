@@ -14,8 +14,9 @@
 
 #include "FormView.h"
 #include "../app/ShojiAttributes.h"
+#include "ShojiTemplateOptions.h"
 
-FormView::FormView(const char* name) : BGridView(be_control_look->DefaultItemSpacing(), be_control_look->DefaultLabelSpacing()), fRows(0)
+FormView::FormView(const char* name) : BGridView(be_control_look->DefaultItemSpacing(), be_control_look->DefaultLabelSpacing()), fRows(0), fEditText(false)
 {
     SetName(name);
     SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
@@ -23,7 +24,7 @@ FormView::FormView(const char* name) : BGridView(be_control_look->DefaultItemSpa
     GridLayout()->SetInsets(0, 0, 0, 0);
 }
 
-FormView::FormView(BMessage* archive) : BGridView(archive), fRows(0)
+FormView::FormView(BMessage* archive) : BGridView(archive), fRows(0), fEditText(false)
 {
 }
 
@@ -70,4 +71,23 @@ void FormView::Finish()
 {
     GridLayout()->SetColumnWeight(0, 0);
     GridLayout()->SetColumnWeight(1, 1);
+}
+
+void FormView::BindMessage(const char* attribute, const BMessage& message, const char* target)
+{
+    BMessage bound(message);
+    bound.AddString(SHOJI_FIELD_ON_COMMIT_ATTR, attribute);
+    bound.AddString(SHOJI_FIELD_ON_COMMIT_TARGET, target);
+    fBindings.AddMessage(SHOJI_FIELD_ON_COMMIT, &bound);
+}
+
+status_t FormView::Archive(BMessage* into, bool deep) const
+{
+    status_t status = BGridView::Archive(into, deep);
+    if (status == B_OK && fEditText)
+        status = into->AddBool(SHOJI_FIELD_TEXT, true);
+    BMessage bound;
+    for (int32 i = 0; status == B_OK && fBindings.FindMessage(SHOJI_FIELD_ON_COMMIT, i, &bound) == B_OK; i++)
+        status = into->AddMessage(SHOJI_FIELD_ON_COMMIT, &bound);
+    return status;
 }

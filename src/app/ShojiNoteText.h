@@ -1,0 +1,64 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * SPDX-FileCopyrightText: 2026 SEN Labs e.U.
+ */
+#pragma once
+
+#include <string>
+
+#include <Entry.h>
+#include <Messenger.h>
+#include <TextView.h>
+
+class BMessageRunner;
+
+/**
+ * The text of a Markdown note, edited below its form. The front matter of the file is not shown and is kept as it is; the text is written into the file in place (its attributes stay),
+ * a moment after the typing stopped, when the view or the window is left, and with Command-S. It is never written over a text that others changed meanwhile: Save() says so.
+ */
+class ShojiNoteText : public BTextView {
+    public:
+                            ShojiNoteText(const entry_ref& file);
+        virtual             ~ShojiNoteText();
+
+        /** reads the file; its text is what Revert() goes back to, until others write another one */
+        status_t            Load();
+        /** true if the view has a text that the file does not have */
+        bool                IsDirty() const;
+        /** true if the text differs from what Revert() would put back */
+        bool                HasChangesSinceOpen() const;
+        /** writes the text: B_OK (also if there was nothing to write), B_BUSY if the file was changed by others (nothing is written), else the error */
+        status_t            Save();
+        /** the file was written by others: takes its text if the view has no change of its own. B_BUSY if both changed. */
+        status_t            FileChanged();
+        /** the view shows the text of the file again */
+        void                TakeFileText();
+        /** the next Save() writes the text of the view over what others wrote */
+        void                KeepMyText();
+        /** puts back what the text was before it was edited here, into the file too */
+        status_t            Revert();
+
+        /** told to @p target: kMsgEdited when the text was changed, kMsgSave when it is time to store it */
+        void                SetTarget(const BMessenger& target) { fTarget = target; }
+
+        static const uint32 kMsgEdited = 'SHte';
+        static const uint32 kMsgSave = 'SHts';
+
+        virtual void        InsertText(const char* text, int32 length, int32 offset, const text_run_array* runs);
+        virtual void        DeleteText(int32 start, int32 finish);
+        virtual void        MakeFocus(bool focus = true);
+
+    private:
+        status_t            _Read(std::string* front, std::string* body) const;
+        status_t            _Write(const std::string& text);
+        void                _Show(const std::string& body);
+        void                _Edited();
+
+        entry_ref           fFile;
+        BMessenger          fTarget;
+        BMessageRunner*     fRunner;        // stores the text a moment after the typing stopped
+        std::string         fStored;        // the text of the file (without front matter) as it was read or written last
+        std::string         fOpened;        // and as it was before it was edited here (what Revert() puts back)
+        bool                fLoaded;
+        bool                fShowing;       // the view sets the text itself: no change of the person
+};

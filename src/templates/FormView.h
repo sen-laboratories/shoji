@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include <Message.h>
 #include <GridView.h>
 
 class BTextControl;
@@ -26,7 +27,14 @@ class FormView : public BGridView {
         void            AddView(const char* label, BView* view);
         /** nothing to do now that the grid sets the widths, kept so that a template says where it ends */
         void            Finish();
+        /** the file is a text: the window puts an editor for it below the form */
+        void            EditText() { fEditText = true; }
+        /** @p message is sent to the application @p target whenever @p attribute was stored, with the file as `refs` */
+        void            BindMessage(const char* attribute, const BMessage& message, const char* target);
+        virtual status_t Archive(BMessage* into, bool deep = true) const;
 
     private:
         int32           fRows;
+        bool            fEditText;
+        BMessage        fBindings;      // the bound messages, field SHOJI_FIELD_ON_COMMIT
 };

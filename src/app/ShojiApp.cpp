@@ -36,6 +36,7 @@
 #include "../templates/entity/x-vnd.sen-labs.entity.reference/ReferenceView.h"
 #include "../templates/entity/x-vnd.sen-labs.entity.person/PersonView.h"
 #include "../templates/entity/x-vnd.sen-labs.entity.event/EventView.h"
+#include "../templates/entity/x-vnd.sen-labs.entity.journal-entry/JournalView.h"
 #include "../templates/entity/x-vnd.sen-labs.entity.place/PlaceView.h"
 #include <Catalog.h>
 
@@ -70,6 +71,7 @@ BView* CreatePaperView() { return new PaperView(); }
 BView* CreatePlaceView() { return new PlaceView(true); }
 BView* CreateLocationView() { return new PlaceView(false); }
 BView* CreateEventView() { return new EventView(); }
+BView* CreateJournalView() { return new JournalView(); }
 
 const TemplateSpec kTemplates[] = {
     { "application/x-person", CreateContactView, 1 },
@@ -82,6 +84,7 @@ const TemplateSpec kTemplates[] = {
     { "entity/x-vnd.sen-labs.entity.place", CreatePlaceView, 1 },
     { "entity/x-vnd.sen-labs.entity.location", CreateLocationView, 1 },
     { "entity/x-vnd.sen-labs.entity.event", CreateEventView, 1 },
+    { "entity/x-vnd.sen-labs.entity.journal-entry", CreateJournalView, 1 },
 };
 
 }   // namespace

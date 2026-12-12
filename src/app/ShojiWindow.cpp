@@ -15,6 +15,7 @@
 #include <Button.h>
 #include <Roster.h>
 #include <Screen.h>
+#include <ScrollView.h>
 #include <ScrollBar.h>
 #include <ControlLook.h>
 #include <CheckBox.h>
@@ -50,6 +51,8 @@
 #include "ShojiAbstract.h"
 #include "../templates/FormColumns.h"
 #include "ShojiFormScroller.h"
+#include "ShojiNoteText.h"
+#include "../templates/ShojiTemplateOptions.h"
 #include "ShojiLinkLabel.h"
 #include <sen/SenAttrValues.h>
 #include <sen/SenRepeatPicker.h>
@@ -74,6 +77,11 @@ static const char* kAttrPageCount = "schema:numberOfPages";
 static const ssize_t kMaxThumbnailSize = 4 * 1024 * 1024;
 static const float kPictureHeight = 128;
 static const uint32 kMsgRevert = 'SHrv';
+static const uint32 kMsgSaveText = 'SHsv';
+static const uint32 kMsgTextChoice = 'SHtc';
+// the lines of text that the editor of a note has at least, and when its window opens
+static const float kMinNoteLines = 6;
+static const float kNoteLines = 18;
 static const uint32 kMsgExternalChoice = 'SHxc';
 static const uint32 kMsgRefreshAccounts = 'SHra';
 // the names of a person (they follow each other, see NameEdited)
@@ -105,6 +113,9 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     fMenuBar(NULL),
     fPanel(NULL),
     fScroller(NULL),
+    fNoteText(NULL),
+    fNoteScroll(NULL),
+    fAskingText(false),
     fPictureHeight(0),
     fStripe(NULL),
     fNameSync(false)
@@ -182,6 +193,8 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     BView* entity = fEntityView->GetView();
     entity->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, entity->PreferredSize().Height()));
     panel->AddChild(entity);
+    if (fEntityView->EditsText())
+        AddNoteText(panel);
 
     // the changes are stored as they are made: this takes them back, to the file as it was opened
     fRevertButton = new BButton("revert", B_TRANSLATE("Revert"), new BMessage(kMsgRevert));
@@ -191,7 +204,8 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     buttons->GroupLayout()->AddView(fRevertButton);
     panel->AddChild(buttons);
     // (the form and its button are one block, centred by AlignForm(); what is left over is below it)
-    panel->GroupLayout()->AddItem(BSpaceLayoutItem::CreateGlue());
+    if (fNoteText == NULL)
+        panel->GroupLayout()->AddItem(BSpaceLayoutItem::CreateGlue());
 
     BBitmap* full = NULL;
     BBitmap* picture = LoadPicture(PictureSize(), &full);
@@ -233,10 +247,18 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     fScroller->SetHeightLimits(fits ? formArea : std::min(formArea, 120.0f), formArea);
     ResizeTo(Bounds().Width(), (fits ? formArea : screenHeight) + MenuBarHeight());
     AlignForm();
+    if (fNoteText != NULL) {
+        // a note: the editor takes what the window has, which can be made as high as one likes
+        const float line = fNoteText->LineHeight();
+        const float base = margin * 2 + formHeight + be_control_look->DefaultItemSpacing();
+        fScroller->SetHeightLimits(std::min(base + kMinNoteLines * line, screenHeight), B_SIZE_UNLIMITED);
+        ResizeTo(std::max(Bounds().Width(), be_plain_font->StringWidth("M") * 60), std::min(base + kNoteLines * line, screenHeight) + MenuBarHeight());
+        AlignForm();
+    }
     RefreshCitations();
     // (the form with the margins that AlignForm() gave it may ask a pixel more than reckoned: the window follows it, so no scroll bar is left for that pixel)
     const float panelHeight = ceilf(fPanel->MinSize().Height());
-    if (fits && panelHeight > formArea && panelHeight <= screenHeight) {
+    if (fNoteText == NULL && fits && panelHeight > formArea && panelHeight <= screenHeight) {
         fScroller->SetHeightLimits(panelHeight, panelHeight);
         ResizeTo(Bounds().Width(), panelHeight + MenuBarHeight());
         AlignForm();
@@ -245,7 +267,9 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     // others may change the attributes while the window is open
     BNode node(&fRef);
     if (node.GetNodeRef(&fNodeRef) == B_OK)
-        watch_node(&fNodeRef, B_WATCH_ATTR, this);
+        watch_node(&fNodeRef, fNoteText != NULL ? B_WATCH_ATTR | B_WATCH_STAT : B_WATCH_ATTR, this);
+    if (fNoteText != NULL)
+        fNoteText->MakeFocus(true);
 }
 
 ShojiWindow::~ShojiWindow()
@@ -472,6 +496,33 @@ void ShojiWindow::MessageReceived(BMessage* message)
         case kMsgRevert:
             Revert();
             break;
+        case ShojiNoteText::kMsgEdited:
+            UpdateTitle();
+            UpdateRevertButton();
+            break;
+        case ShojiNoteText::kMsgSave:
+            SaveNoteText();
+            break;
+        case kMsgSaveText:
+            CommitAll();
+            break;
+        case kMsgTextChoice:
+        {
+            // (closed without an answer: nothing is done, it is asked again when the text is to be stored)
+            const int32 which = message->GetInt32("which", -1);
+            fAskingText = false;
+            if (fNoteText == NULL || which < 0)
+                break;
+            if (which == 1)
+                fNoteText->TakeFileText();
+            else {
+                fNoteText->KeepMyText();
+                SaveNoteText();
+            }
+            UpdateTitle();
+            UpdateRevertButton();
+            break;
+        }
         case ShojiLinkLabel::kClicked:
         {
             // the label of a field was clicked (the homepage: the web browser; the location: the place enricher): what the field says now is followed
@@ -500,6 +551,8 @@ void ShojiWindow::MessageReceived(BMessage* message)
         {
             int32 opcode;
             const char* name;
+            if (fNoteText != NULL && message->GetInt32("opcode", 0) == B_STAT_CHANGED && fNoteText->FileChanged() == B_BUSY)
+                AskAboutNoteText();
             if (message->FindInt32("opcode", &opcode) == B_OK && opcode == B_ATTR_CHANGED
                     && message->FindString("attr", &name) == B_OK) {
                 // the thumbnail that was written after the window was opened is the picture now, and so is a new icon (the logo of the service of an account, which Robin
@@ -636,10 +689,72 @@ void ShojiWindow::AlignForm()
     const float formHeight = BlockHeight();
     const float centre = sen::StripePictureTop(Bounds().Height() - MenuBarHeight(), fPictureHeight) + fPictureHeight / 2;
 
-    const float top = std::max(margin, floorf(centre - formHeight / 2));
+    // (a note starts at the top: the editor below the form fills the window)
+    const float top = fNoteText != NULL ? margin : std::max(margin, floorf(centre - formHeight / 2));
     fPanel->GroupLayout()->SetInsets(0, top, margin, margin);
     if (fScroller != NULL)
         fScroller->Update();
+}
+
+void ShojiWindow::AddNoteText(BGroupView* panel)
+{
+    fNoteText = new ShojiNoteText(fRef);
+    fNoteText->SetTarget(BMessenger(this));
+    BScrollView* scroll = new BScrollView("note:scroll", fNoteText, 0, false, true);
+    scroll->SetExplicitMinSize(BSize(B_SIZE_UNSET, fNoteText->LineHeight() * kMinNoteLines));
+    scroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
+    panel->GroupLayout()->AddView(scroll, 1.0f);
+    fNoteScroll = scroll;
+    const status_t status = fNoteText->Load();
+    if (status != B_OK)
+        ShowUserError("Note", "The text of the note could not be read.", status);
+    if (!fWritable)
+        fNoteText->MakeEditable(false);
+    AddShortcut('S', B_COMMAND_KEY, new BMessage(kMsgSaveText));
+    AddShortcut('Z', B_COMMAND_KEY, new BMessage(B_UNDO), fNoteText);
+}
+
+status_t ShojiWindow::SaveNoteText()
+{
+    if (fNoteText == NULL)
+        return B_OK;
+    const status_t status = fNoteText->Save();
+    if (status == B_BUSY)
+        AskAboutNoteText();
+    else if (status != B_OK)
+        ShowUserError("Note", "The text of the note could not be stored.", status);
+    UpdateTitle();
+    UpdateRevertButton();
+    return status;
+}
+
+// does not block the window; the answer comes back as a message
+void ShojiWindow::AskAboutNoteText()
+{
+    if (fAskingText)
+        return;
+    fAskingText = true;
+    BAlert* alert = new BAlert("Note changed", B_TRANSLATE("The text of the note was changed outside of Shoji while you were editing it."),
+        B_TRANSLATE("Keep my text"), B_TRANSLATE("Use the new text"), NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+    alert->SetShortcut(0, B_ESCAPE);
+    // (no default: it may come up in the middle of typing, and Enter must not answer it)
+    alert->SetDefaultButton(NULL);
+    alert->Go(new BInvoker(new BMessage(kMsgTextChoice), this));
+}
+
+void ShojiWindow::SendBound(const char* attribute)
+{
+    BMessage bound;
+    for (int32 i = 0; fEntityView->Bindings().FindMessage(SHOJI_FIELD_ON_COMMIT, i, &bound) == B_OK; i++) {
+        if (strcmp(bound.GetString(SHOJI_FIELD_ON_COMMIT_ATTR, ""), attribute) != 0)
+            continue;
+        const BString target = bound.GetString(SHOJI_FIELD_ON_COMMIT_TARGET, "");
+        bound.RemoveName(SHOJI_FIELD_ON_COMMIT_ATTR);
+        bound.RemoveName(SHOJI_FIELD_ON_COMMIT_TARGET);
+        bound.AddRef("refs", &fRef);
+        // (not waited for: what comes of it arrives as a change of the file)
+        BMessenger(target.String()).SendMessage(&bound, (BHandler*)NULL, 500000);
+    }
 }
 
 void ShojiWindow::WindowActivated(bool active)
@@ -647,8 +762,11 @@ void ShojiWindow::WindowActivated(bool active)
     BWindow::WindowActivated(active);
     if (!active)
         CommitAll();
-    else
+    else {
         RefreshAbstract();     // (it may have been edited in its own window meanwhile)
+        if (fNoteText != NULL && fNoteText->FileChanged() == B_BUSY)
+            AskAboutNoteText();
+    }
 }
 
 void ShojiWindow::RefreshAbstract()
@@ -978,6 +1096,7 @@ status_t ShojiWindow::Commit(const char* name)
             fValues.AddString(name, current);
     }
     UpdateRevertButton();
+    SendBound(name);
 
     // the end that moved with the start is stored as it is typed
     if (!followedEnd.IsEmpty())
@@ -1066,6 +1185,8 @@ void ShojiWindow::Revert()
             status_t status = shoji::RestoreAttribute(node, attr.name.String(), original->second);
             if (status != B_OK)
                 ShowUserEditError(attr, status);
+            else
+                SendBound(attr.name.String());
         }
 
         // show what the file has now
@@ -1080,6 +1201,8 @@ void ShojiWindow::Revert()
         }
     }
     RememberNames();
+    if (fNoteText != NULL && fNoteText->Revert() != B_OK)
+        ShowUserError("Note", "The text of the note could not be put back.", B_ERROR);
     UpdateTitle();
     UpdateRevertButton();
     // (the page and the icon of an account are not attributes of the form: they follow the handle and the service that are back)
@@ -1498,7 +1621,7 @@ void ShojiWindow::AskAboutExternalChange(const ShojiAttribute& attr, const char*
 // is there anything to go back to: a change in the fields not stored yet, or an attribute that differs from the opened file
 bool ShojiWindow::HasChangesSinceOpen()
 {
-    if (!fDirty.empty())
+    if (!fDirty.empty() || (fNoteText != NULL && fNoteText->HasChangesSinceOpen()))
         return true;
 
     BNode node(&fRef);
@@ -1528,13 +1651,16 @@ status_t ShojiWindow::CommitAll()
         if (status != B_OK)
             result = status;
     }
+    const status_t text = SaveNoteText();
+    if (text != B_OK)
+        result = text;
     return result;
 }
 
 void ShojiWindow::UpdateTitle()
 {
     BString title;
-    if (!fDirty.empty())
+    if (!fDirty.empty() || (fNoteText != NULL && fNoteText->IsDirty()))
         title << "* ";
     title << fRef.name << " - Shoji";
     SetTitle(title.String());

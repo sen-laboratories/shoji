@@ -11,13 +11,17 @@
 class ShojiView
 {
     public:
-                            ShojiView() : fView(NULL), fType(NULL), fPictureScale(1) {}
+                            ShojiView() : fView(NULL), fType(NULL), fPictureScale(1), fEditsText(false) {}
         virtual            ~ShojiView() {}
 
         virtual BView*      GetView() { return fView; }
         virtual const char* GetType() { return fType; }
         /** how large the picture beside the form is shown, 1 is the usual size (a template says so: SHOJI_FIELD_PICTURE_SCALE) */
         float               PictureScale() const { return fPictureScale; }
+        /** the template asks for an editor of the text of the file below the form */
+        bool                EditsText() const { return fEditsText; }
+        /** the messages that the template bound to attributes (SHOJI_FIELD_ON_COMMIT) */
+        const BMessage&     Bindings() const { return fBindings; }
         virtual bool        IsValid() { return fView != NULL; }
         virtual status_t    Initialize() { return B_OK; }
         // shows the attributes of the MIME type; values holds the text of those that the file has (field per name)
@@ -27,4 +31,6 @@ class ShojiView
         BView*      fView;
         const char* fType;
         float       fPictureScale;
+        bool        fEditsText;
+        BMessage    fBindings;
 };

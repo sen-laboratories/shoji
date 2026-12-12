@@ -31,6 +31,7 @@
 #include "ShojiDurationControl.h"
 #include "ShojiListControl.h"
 #include "../templates/FormColumns.h"
+#include "../templates/ShojiTemplateOptions.h"
 #include "../templates/entity/x-vnd.sen-labs.entity.place/PlaceMapView.h"
 
 /*
@@ -113,6 +114,12 @@ status_t ShojiTemplateView::LookupView(const char* mimeType) {
 
     // (a template of someone else may say anything: kept in what a window can show)
     fPictureScale = std::min(std::max(archivedViewMsg.GetFloat(SHOJI_FIELD_PICTURE_SCALE, 1), 0.5f), 4.0f);
+
+    fEditsText = archivedViewMsg.GetBool(SHOJI_FIELD_TEXT, false);
+    fBindings.MakeEmpty();
+    BMessage bound;
+    for (int32 i = 0; archivedViewMsg.FindMessage(SHOJI_FIELD_ON_COMMIT, i, &bound) == B_OK; i++)
+        fBindings.AddMessage(SHOJI_FIELD_ON_COMMIT, &bound);
 
     fView = new BView(&archivedViewMsg);
     printf("template %s unwrapped, view is %s\n", path.Path(), (fView == NULL ? "NULL" : "SET"));

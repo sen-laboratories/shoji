@@ -1,4 +1,5 @@
-1	English	application/x-vnd.sen-labs.shoji	437636161
+1	English	application/x-vnd.sen-labs.shoji	2346342325
+The text of the note was changed outside of Shoji while you were editing it.	ShojiWindow		The text of the note was changed outside of Shoji while you were editing it.
 Same as	PersonView		Same as
 Quit	ShojiMessageWindow		Quit
 Semantic Type	ShojiWindow		Semantic Type
@@ -61,6 +62,7 @@ Semantic Type	EventView		Semantic Type
 Shoji is the default application of %count% file types.	ShojiSettingsWindow		Shoji is the default application of %count% file types.
 Company	PersonView		Company
 Picture credit	PlaceView		Picture credit
+Date	JournalView		Date
 Delete	ShojiListControl		Delete
 No file types	ShojiSettingsWindow		No file types
 Region	PlaceView		Region
@@ -81,21 +83,25 @@ Full text	PaperView		Full text
 Authors	BookView		Authors
 Phone	InstitutionView		Phone
 Open	ShojiMessageInspector		Open
+Kind	JournalView		Kind
 Organizer	EventView		Organizer
 Photo credit	PersonView		Photo credit
 Institution Type	InstitutionView		Institution Type
 Shoji opens what it is asked to open (the SEN menus, Open With).	ShojiSettingsWindow		Shoji opens what it is asked to open (the SEN menus, Open With).
+Keep my text	ShojiWindow		Keep my text
+Each tag is a label of the entry.	JournalView		Each tag is a label of the entry.
 weeks	ShojiWindow		weeks
 Citations	PaperView		Citations
 View	ShojiMessageWindow		View
 Description	InstitutionView		Description
 Full name	PersonView		Full name
 Title	PaperView		Title
-Citations	ReferenceView		Citations
 Country	PlaceView		Country
+Citations	ReferenceView		Citations
 Inspector	ShojiMessageWindow		Inspector
 days	ShojiWindow		days
 Accounts	PersonView		Accounts
+Semantic Type	JournalView		Semantic Type
 Settings…	ShojiMessageWindow		Settings…
 After	ShojiWindow		After
 New…	ShojiListControl		New…
@@ -121,6 +127,7 @@ times	ShojiWindow		times
 Groups	PersonView		Groups
 Semantic Type	BookView		Semantic Type
 Abstract	ShojiWindow		Abstract
+Title	JournalView		Title
 Description	PersonView		Description
 Address	ContactView		Address
 Citations	InstitutionView		Citations
@@ -145,9 +152,11 @@ ROR	InstitutionView		ROR
 Name	ContactView		Name
 OK	ShojiLinkLabel		OK
 About Shoji	ShojiMessageWindow		About Shoji
+Use the new text	ShojiWindow		Use the new text
 Other names	InstitutionView		Other names
 Title	EventView		Title
 This is not an e-mail address.	ShojiLinkLabel		This is not an e-mail address.
+Tags	JournalView		Tags
 Hours, minutes and seconds: 01:55:00	ShojiDurationControl		Hours, minutes and seconds: 01:55:00
 Source	ReferenceView		Source
 Photo license	PersonView		Photo license
@@ -189,21 +198,21 @@ Detail: %detail%	ShojiWindow		Detail: %detail%
 Every	ShojiWindow		Every
 Longitude	PlaceView		Longitude
 Description	AccountView		Description
-Cancel	ShojiWindow		Cancel
 Cited %total% times (%local% local)	ShojiWindow		Cited %total% times (%local% local)
+Cancel	ShojiWindow		Cancel
 Open access	ReferenceView		Open access
 Shoji Entity Viewer	ShojiWindow		Shoji Entity Viewer
 Associate Shoji with:	ShojiSettingsWindow		Associate Shoji with:
 Web site	PlaceView		Web site
 New	ShojiListControl		New
 City	PlaceView		City
-(read-only)	ShojiMessageWindow		(read-only)
 The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…	ShojiWindow		The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…
+(read-only)	ShojiMessageWindow		(read-only)
 All file types with a template, too	ShojiSettingsWindow		All file types with a template, too
 Handle	AccountView		Handle
 Authors	PaperView		Authors
-Homepage	PersonView		Homepage
 Latitude	PlaceView		Latitude
+Homepage	PersonView		Homepage
 Semantic Type	PaperView		Semantic Type
 Repeat	ShojiWindow		Repeat
 Language	ReferenceView		Language
