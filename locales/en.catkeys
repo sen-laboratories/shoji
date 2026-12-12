@@ -1,4 +1,4 @@
-1	English	application/x-vnd.sen-labs.shoji	1391369567
+1	English	application/x-vnd.sen-labs.shoji	437636161
 Same as	PersonView		Same as
 Quit	ShojiMessageWindow		Quit
 Semantic Type	ShojiWindow		Semantic Type
@@ -25,6 +25,7 @@ Defaults	ShojiMessageWindow		Defaults
 OK	ShojiWindow		OK
 Description	EventView		Description
 DOI	PaperView		DOI
+%count% pages	ShojiWindow		%count% pages
 Full name	InstitutionView		Full name
 Name	PlaceView		Name
 Edit	ShojiMessageInspector		Edit
@@ -42,15 +43,17 @@ All day	ShojiDateTimeControl		All day
 Delete	ShojiMessageInspector		Delete
 New…	ShojiMessageInspector		New…
 ZIP code	ContactView		ZIP code
-DOI	ReferenceView		DOI
 Same as	PlaceView		Same as
+DOI	ReferenceView		DOI
 Quit	ShojiWindow		Quit
 Revert	ShojiMessageWindow		Revert
 Language	BookView		Language
 Where the event takes place; click the label to find the place.	EventView		Where the event takes place; click the label to find the place.
 OK	ShojiSettingsWindow		OK
 Authors	ReferenceView		Authors
+cites %total% works (%local% local)	ShojiWindow		cites %total% works (%local% local)
 All unassociated file types	ShojiSettingsWindow		All unassociated file types
+Cited %total% time (%local% local)	ShojiWindow		Cited %total% time (%local% local)
 Meeting Type	EventView		Meeting Type
 Date	PaperView		Date
 Semantic Type	PersonView		Semantic Type
@@ -61,6 +64,7 @@ Picture credit	PlaceView		Picture credit
 Delete	ShojiListControl		Delete
 No file types	ShojiSettingsWindow		No file types
 Region	PlaceView		Region
+cites %total% work (%local% local)	ShojiWindow		cites %total% work (%local% local)
 Oh no.	ShojiMessageWindow		Oh no.
 There is nothing to set here.	ShojiMessageView		There is nothing to set here.
 Value…	ShojiListControl		Value…
@@ -91,7 +95,6 @@ Citations	ReferenceView		Citations
 Country	PlaceView		Country
 Inspector	ShojiMessageWindow		Inspector
 days	ShojiWindow		days
-%total% (%count% local)	ShojiWindow		%total% (%count% local)
 Accounts	PersonView		Accounts
 Settings…	ShojiMessageWindow		Settings…
 After	ShojiWindow		After
@@ -111,7 +114,6 @@ Description	PlaceView		Description
 File	ShojiMessageWindow		File
 The value is not valid for this attribute, the previous one has been restored.	ShojiWindow		The value is not valid for this attribute, the previous one has been restored.
 About Shoji	ShojiWindow		About Shoji
-%count% local	ShojiWindow		%count% local
 Cited as	ReferenceView		Cited as
 Revert to defaults	ShojiSettingsWindow		Revert to defaults
 Copy path key	ShojiMessageInspector		Copy path key
@@ -131,6 +133,7 @@ Open access	PaperView		Open access
 Date	BookView		Date
 Location	EventView		Location
 This file has no attributes to show.	ShojiGenericFormView		This file has no attributes to show.
+1 page	ShojiWindow		1 page
 Ends	ShojiWindow		Ends
 Same as	InstitutionView		Same as
 Country	InstitutionView		Country
@@ -172,8 +175,8 @@ Published in	ReferenceView		Published in
 The FileTypes preferences could not be started.	ShojiLinkLabel		The FileTypes preferences could not be started.
 Title	BookView		Title
 Country	ContactView		Country
-Handle or address…	ShojiWindow		Handle or address…
 (removed)	ShojiWindow		(removed)
+Handle or address…	ShojiWindow		Handle or address…
 Event Type	EventView		Event Type
 ORCID	PersonView		ORCID
 City	InstitutionView		City
@@ -187,6 +190,7 @@ Every	ShojiWindow		Every
 Longitude	PlaceView		Longitude
 Description	AccountView		Description
 Cancel	ShojiWindow		Cancel
+Cited %total% times (%local% local)	ShojiWindow		Cited %total% times (%local% local)
 Open access	ReferenceView		Open access
 Shoji Entity Viewer	ShojiWindow		Shoji Entity Viewer
 Associate Shoji with:	ShojiSettingsWindow		Associate Shoji with:

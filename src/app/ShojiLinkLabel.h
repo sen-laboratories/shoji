@@ -21,7 +21,7 @@ enum LinkKind {
     kOrganizationLink,  ///< the text is the name of an organization (the company of a person): its entity (an Organization or an Institution) in the same Library as the file opens in a
                         ///< window of Shoji; a link only while there is one
     kAbstractLink,      ///< the text is the abstract of a work: the file that holds it (shoji::FindAbstract) opens in its application; a link only while there is one
-    kCitationsLink      ///< the number of citations of a Reference: its citation relations open as a relation folder in the file manager; a link only while the file has some
+    kCitationsLink      ///< the number of citations of a Reference: its citation relations open as a relation folder in the file manager; a link while the file has or can get some
 };
 
 /**
@@ -30,8 +30,12 @@ enum LinkKind {
  */
 LinkKind LinkKindOf(const char* attribute, const char* mimeType = NULL);
 
-/** how many files the file has citation relations with (cited by them, or citing them) */
-int32 CountCitations(const entry_ref& file);
+/** whether the citations of the file can still be worked out: it is a publication of a work or has publications (Paperboy does it when they are first opened) */
+bool CanResolveCitations(const entry_ref& file);
+
+/** how many works the file has citation relations with (cited by it, or citing it); @p citedBy (if not NULL) gets how many of those cite it, @p listedOnly how many are no files
+  * here yet (works of the reference list that are only known by what the list says) */
+int32 CountCitations(const entry_ref& file, int32* citedBy = NULL, int32* listedOnly = NULL);
 /** whether a change of this attribute changes them */
 bool IsCitationsAttribute(const char* attribute);
 

@@ -51,6 +51,10 @@ class ShojiWindow : public BWindow
         float               PictureSize() const;
         BBitmap*            LoadPicture(float height, BBitmap** full = NULL);
         void                RefreshPicture();
+        /** the number of pages of a scientific paper or a Reference that has it (the attribute schema:numberOfPages), else 0 */
+        int32               PageCount();
+        /** "12 pages", empty without a PageCount(): the caption under the picture */
+        BString             PageCountText();
         bool                IsFileWritable() const;
         status_t            LoadAttributes(const BMessage* mimeAttrInfo, const BMessage* superTypeAttrInfo);
         void                ConnectControls();
@@ -78,8 +82,9 @@ class ShojiWindow : public BWindow
         void                ExternalChange(const char* name);
         void                RefreshAccounts();
         void                RefreshPublications();
-        /** "3 on this computer": the citations of the file as its relations have them, "" for none */
-        BString             CitationsText(const BString& stored);
+        /** both directions of the citations of a paper or a Reference, each as the sources count it and as far as it is here; "" if nothing is known */
+        BString             CitationsHelp();
+        /** puts CitationsHelp() into the tooltip of the field of the count, in place of the description of the attribute (which the label has) */
         void                RefreshCitations();
         /** the abstract of a work again (its file may have been linked or edited) */
         void                RefreshAbstract();

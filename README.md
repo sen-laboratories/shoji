@@ -23,7 +23,7 @@ This pairing expresses the core functionality of this SEN Labs project: the abil
 
 # Using it
 
-`shoji <file>` (or Open With... Shoji) opens an entity: a thumbnail of the file (its `Media:Thumbnail`, else its icon) on the dark stripe and the attributes of its MIME type on the light panel.
+`shoji <file>` (or Open With... Shoji) opens an entity: a thumbnail of the file (its `Media:Thumbnail`, else its icon) on the dark stripe and the attributes of its MIME type on the light panel. A paper or a Reference that has its number of pages (`schema:numberOfPages`) is shown as a stack, with the number below: the first page with sheets sticking out under it, as a sign of how thick it is (1 page: none, to 30 pages: one, to 100: two, to 300: three, more: four). Shoji draws the sheets; the thumbnail stays the first page.
 
 * Only attributes that the MIME type declares **viewable** in its attribute info are shown, and only those declared **editable** can be changed, if the file itself is writable.
 * The view is a template for the MIME type (an archived `BView` in `~/config/settings/shoji/templates/<type>/template.view`, controls named after the attributes), or, without one, a generated form with a control for the type of each attribute.

@@ -118,8 +118,9 @@ LinkKindOf(const char* attribute, const char* mimeType)
         return kOrganizationLink;
     if (strcmp(attribute, kAbstractField) == 0)
         return kAbstractLink;
-    // (an institution has a count of citations too, but no citation relations)
-    if (strcmp(attribute, sen::onto::papers::attr::kCitationCount) == 0 && (mimeType == NULL || strcmp(mimeType, sen::onto::papers::mime::kReference) == 0))
+    // (a work and its papers have citation relations; an institution has a count of citations too, but none)
+    if (strcmp(attribute, sen::onto::papers::attr::kCitationCount) == 0 && (mimeType == NULL || strcmp(mimeType, sen::onto::papers::mime::kReference) == 0
+            || strcmp(mimeType, sen::onto::papers::mime::kScientificPaper) == 0))
         return kCitationsLink;
     return kNoLink;
 }
@@ -142,9 +143,25 @@ IsCitationsAttribute(const char* attribute)
 }
 
 
-int32
-CountCitations(const entry_ref& file)
+bool
+CanResolveCitations(const entry_ref& file)
 {
+    BString attribute(sen::onto::papers::mime::kPublication);
+    attribute.RemoveFirst("relation/");
+    attribute.Prepend(sen::attr::kRelationPrefix);
+    attr_info info;
+    BNode node(&file);
+    return node.InitCheck() == B_OK && node.GetAttrInfo(attribute.String(), &info) == B_OK && info.size > 0;
+}
+
+
+int32
+CountCitations(const entry_ref& file, int32* citedBy, int32* listedOnly)
+{
+    if (citedBy != NULL)
+        *citedBy = 0;
+    if (listedOnly != NULL)
+        *listedOnly = 0;
     const BString attribute = CitationsAttribute();
     BNode node(&file);
     attr_info info;
@@ -154,8 +171,25 @@ CountCitations(const entry_ref& file)
     BMessage relations;
     if (node.ReadAttr(attribute.String(), info.type, 0, buffer.data(), info.size) != info.size || relations.Unflatten(buffer.data()) != B_OK)
         return 0;
-    // (one field for each related file, named after its id)
-    return relations.CountNames(B_MESSAGE_TYPE);
+    // (one field for each related file, named after its id, with the sets of its relations; the other direction is labelled "cited by")
+    const int32 count = relations.CountNames(B_MESSAGE_TYPE);
+    char* name = NULL;
+    type_code type = 0;
+    int32 sets = 0;
+    for (int32 i = 0; (citedBy != NULL || listedOnly != NULL) && relations.GetInfo(B_MESSAGE_TYPE, i, &name, &type, &sets) == B_OK; i++) {
+        BMessage set;
+        for (int32 k = 0; k < sets && relations.FindMessage(name, k, &set) == B_OK; k++) {
+            if (listedOnly != NULL && set.GetBool(sen::key::kPending, false)) {
+                (*listedOnly)++;
+                break;
+            }
+            if (citedBy != NULL && strcmp(set.GetString(sen::attr::kRelationLabel, ""), "cited by") == 0) {
+                (*citedBy)++;
+                break;
+            }
+        }
+    }
+    return count;
 }
 
 
@@ -532,7 +566,7 @@ ShojiLinkLabel::_Active()
         return false;
     // (what the file has, whatever the number says: a work without a count can be cited by files here)
     if (fKind == shoji::kCitationsLink)
-        return fFile.name != NULL && shoji::CountCitations(fFile) > 0;
+        return fFile.name != NULL && (shoji::CountCitations(fFile) > 0 || shoji::CanResolveCitations(fFile));
     BTextControl* field = dynamic_cast<BTextControl*>(Window()->FindView(fAttribute.String()));
     if (field == NULL)
         return false;

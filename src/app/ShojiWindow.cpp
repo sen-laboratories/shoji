@@ -70,6 +70,7 @@
 
 
 static const char* kAttrThumbnail = "Media:Thumbnail";
+static const char* kAttrPageCount = "schema:numberOfPages";
 static const ssize_t kMaxThumbnailSize = 4 * 1024 * 1024;
 static const float kPictureHeight = 128;
 static const uint32 kMsgRevert = 'SHrv';
@@ -196,6 +197,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     BBitmap* picture = LoadPicture(PictureSize(), &full);
     fPictureHeight = picture != NULL ? picture->Bounds().Height() + 1 : 0;
     fStripe = new sen::StripeView(picture, full);
+    fStripe->SetCaption(PageCountText().String());
     root->AddView(fStripe);
     // (the form scrolls if the window is lower than it needs: it can be made as low as one likes)
     fScroller = new ShojiFormScroller(panel);
@@ -231,6 +233,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     fScroller->SetHeightLimits(fits ? formArea : std::min(formArea, 120.0f), formArea);
     ResizeTo(Bounds().Width(), (fits ? formArea : screenHeight) + MenuBarHeight());
     AlignForm();
+    RefreshCitations();
     // (the form with the margins that AlignForm() gave it may ask a pixel more than reckoned: the window follows it, so no scroll bar is left for that pixel)
     const float panelHeight = ceilf(fPanel->MinSize().Height());
     if (fits && panelHeight > formArea && panelHeight <= screenHeight) {
@@ -290,8 +293,13 @@ BBitmap* ShojiWindow::LoadPicture(float height, BBitmap** full)
                 *full = thumbnail;
             else
                 delete thumbnail;
-            if (scaled != NULL)
-                return scaled;
+            // a document of several pages is a stack of sheets (drawn here: the thumbnail is its first page)
+            if (scaled != NULL) {
+                const int32 sheets = sen::SheetsUnder(PageCount());
+                if (full != NULL)
+                    *full = sen::StackSheets(*full, sheets);
+                return sen::StackSheets(scaled, sheets);
+            }
         }
     }
 
@@ -312,7 +320,35 @@ void ShojiWindow::RefreshPicture()
     BBitmap* picture = LoadPicture(PictureSize(), &full);
     fPictureHeight = picture != NULL ? picture->Bounds().Height() + 1 : 0;
     fStripe->SetPicture(picture, full);
+    fStripe->SetCaption(PageCountText().String());
     AlignForm();
+}
+
+// The number of pages of a paper (or of the work, as its publication has them).
+int32 ShojiWindow::PageCount()
+{
+    if (fMimeType != sen::onto::papers::mime::kScientificPaper && fMimeType != sen::onto::papers::mime::kReference)
+        return 0;
+    BNode node(&fRef);
+    int32 pages = 0;
+    if (node.InitCheck() != B_OK || node.ReadAttr(kAttrPageCount, B_INT32_TYPE, 0, &pages, sizeof(pages)) != (ssize_t)sizeof(pages))
+        return 0;
+    return std::max(pages, (int32)0);
+}
+
+// The number of pages under the picture: "12 pages".
+BString ShojiWindow::PageCountText()
+{
+    const int32 pages = PageCount();
+    if (pages == 0)
+        return BString();
+    if (pages == 1)
+        return BString(B_TRANSLATE("1 page"));
+    BString number;
+    number << pages;
+    BString text(B_TRANSLATE("%count% pages"));
+    text.ReplaceFirst("%count%", number);
+    return text;
 }
 
 void ShojiWindow::DispatchMessage(BMessage* message, BHandler* handler)
@@ -468,7 +504,7 @@ void ShojiWindow::MessageReceived(BMessage* message)
                     && message->FindString("attr", &name) == B_OK) {
                 // the thumbnail that was written after the window was opened is the picture now, and so is a new icon (the logo of the service of an account, which Robin
                 // puts when the service is changed)
-                if (strcmp(name, kAttrThumbnail) == 0 || strcmp(name, "BEOS:ICON") == 0)
+                if (strcmp(name, kAttrThumbnail) == 0 || strcmp(name, "BEOS:ICON") == 0 || strcmp(name, kAttrPageCount) == 0)
                     RefreshPicture();
                 if (!fPendingPlace.IsEmpty() && shoji::IsRelationAttribute(name) && shoji::OpenLinkedPlace(fRef, fPendingPlace.String()))
                     fPendingPlace = "";
@@ -691,17 +727,6 @@ status_t ShojiWindow::LoadAttributes(const BMessage* mimeAttrInfo, const BMessag
         } else if (result != B_ENTRY_NOT_FOUND) {
             // unsupported or unreadable value: shown, but never overwritten
             attr.editable = false;
-        }
-        // the citations of a Reference also say how many of them are on this computer: "130611 (3 local)", or "3 local" when no source has counted (shown, never stored)
-        if (attr.name == sen::onto::papers::attr::kCitationCount && fMimeType == sen::onto::papers::mime::kReference) {
-            BString stored;
-            fValues.FindString(attr.name.String(), &stored);
-            const BString shown = CitationsText(stored);
-            if (shown != stored) {
-                fValues.RemoveName(attr.name.String());
-                fValues.AddString(attr.name.String(), shown);
-                attr.editable = false;
-            }
         }
         // an entity that was never given a semantic type is what its own type says (a person, an institution): that is shown, as it is, and not stored
         if (attr.name == sen::attr::kType && !fValues.HasString(attr.name.String()) && fMimeType.StartsWith("entity/")) {
@@ -1134,48 +1159,53 @@ void ShojiWindow::RefreshAccounts()
         fScroller->Update();
 }
 
-// The count of citations as it is shown: the count of the sources, and how many of the citing works are files on this computer (the relations).
-BString ShojiWindow::CitationsText(const BString& stored)
+// The tooltip of the count of citations, "Cited 536 times (0 local), cites 55 works (23 local)": how often the sources count the work as cited and how many works it
+// cites, each with how many of them are files here.
+BString ShojiWindow::CitationsHelp()
 {
-    const int32 count = shoji::CountCitations(fRef);
-    if (count == 0)
-        return stored;
-    BString number;
-    number << count;
-    BString text(stored.IsEmpty() ? B_TRANSLATE("%count% local") : B_TRANSLATE("%total% (%count% local)"));
-    text.ReplaceFirst("%total%", stored);
-    text.ReplaceFirst("%count%", number);
-    return text;
+    int32 citedByHere = 0, listedOnly = 0;
+    const int32 linked = shoji::CountCitations(fRef, &citedByHere, &listedOnly);
+    const int32 cites = linked - citedByHere;
+
+    // (one text for one and one for more; the sources can know of fewer citing works than there are here)
+    const auto part = [](const char* one, const char* more, int32 total, int32 here) {
+        BString text(total == 1 ? one : more), number, local;
+        number << total;
+        local << here;
+        text.ReplaceFirst("%total%", number);
+        text.ReplaceFirst("%local%", local);
+        return text;
+    };
+
+    BString help;
+    int32 counted = 0;
+    BNode node(&fRef);
+    const bool known = node.ReadAttr(sen::onto::papers::attr::kCitationCount, B_INT32_TYPE, 0, &counted, sizeof(counted)) == (ssize_t)sizeof(counted);
+    if (known || citedByHere > 0)
+        help = part(B_TRANSLATE("Cited %total% time (%local% local)"), B_TRANSLATE("Cited %total% times (%local% local)"), std::max(counted, citedByHere), citedByHere);
+    // (what it cites is only known once the citations were worked out)
+    if (cites > 0) {
+        if (!help.IsEmpty())
+            help << ", ";
+        help << part(B_TRANSLATE("cites %total% work (%local% local)"), B_TRANSLATE("cites %total% works (%local% local)"), cites, cites - listedOnly);
+    }
+    return help;
+}
+
+// (not SetFieldHelp(), which adds to what a view says already: the description of the attribute is the help of the label)
+static void SetTipOfAll(BView* view, const char* tip)
+{
+    view->SetToolTip(tip);
+    for (int32 i = 0; BView* child = view->ChildAt(i); i++)
+        SetTipOfAll(child, tip);
 }
 
 void ShojiWindow::RefreshCitations()
 {
-    const char* name = sen::onto::papers::attr::kCitationCount;
-    if (fMimeType != sen::onto::papers::mime::kReference || FindControl(name) == NULL)
+    if (fMimeType != sen::onto::papers::mime::kReference && fMimeType != sen::onto::papers::mime::kScientificPaper)
         return;
-    // the count of the sources, as it is stored
-    BString stored;
-    BNode node(&fRef);
-    attr_info info;
-    if (node.GetAttrInfo(name, &info) == B_OK) {
-        int32 value = 0;
-        if (info.type == B_INT32_TYPE && node.ReadAttr(name, B_INT32_TYPE, 0, &value, sizeof(value)) == (ssize_t)sizeof(value))
-            stored << value;
-    }
-    const BString shown = CitationsText(stored);
-    shoji::SetControlValue(FindControl(name), shown.String());
-    fValues.RemoveName(name);
-    if (!shown.IsEmpty())
-        fValues.AddString(name, shown);
-    // (a shown sum is never written back)
-    if (shown != stored) {
-        for (ShojiAttribute& attr : fAttrs) {
-            if (attr.name == name)
-                attr.editable = false;
-        }
-        if (BControl* control = dynamic_cast<BControl*>(FindControl(name)))
-            shoji::SetControlEditable(control, false);
-    }
+    if (BView* field = FindControl(sen::onto::papers::attr::kCitationCount))
+        SetTipOfAll(field, CitationsHelp().String());
 }
 
 // The publications of the work (the first list of the column of lists of a Reference): the files that are a version of it, read from the Publication relations of the file. The
