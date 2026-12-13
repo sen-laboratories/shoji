@@ -331,6 +331,99 @@ static bool ParseDateTime(const char* text, BString* day, int* hour, int* minute
 }
 
 
+ShojiDayPicker::ShojiDayPicker(ShojiDateControl* date)
+    :
+    BView("day picker", 0),
+    fDate(date),
+    fCloseFilter(NULL)
+{
+    SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+    fPick = new PickButton("pick", new BMessage(kOpenCalendar));
+    fPick->SetToolTip(B_TRANSLATE("Pick a day from the calendar"));
+    BGroupLayout* layout = new BGroupLayout(B_HORIZONTAL, be_control_look->DefaultLabelSpacing());
+    SetLayout(layout);
+    layout->AddView(date);
+    layout->AddView(fPick);
+}
+
+
+ShojiDayPicker::~ShojiDayPicker()
+{
+    delete fCloseFilter;
+}
+
+
+void ShojiDayPicker::AttachedToWindow()
+{
+    BView::AttachedToWindow();
+    fPick->SetTarget(this);
+}
+
+
+void ShojiDayPicker::DetachedFromWindow()
+{
+    _CloseCalendar();
+    BView::DetachedFromWindow();
+}
+
+
+void ShojiDayPicker::_CloseCalendar()
+{
+    if (fCloseFilter != NULL) {
+        if (Window() != NULL)
+            Window()->RemoveCommonFilter(fCloseFilter);
+        delete fCloseFilter;
+        fCloseFilter = NULL;
+    }
+    if (fCalendar.IsValid())
+        fCalendar.SendMessage(B_QUIT_REQUESTED);
+    fCalendar = BMessenger();
+}
+
+
+void ShojiDayPicker::MessageReceived(BMessage* message)
+{
+    switch (message->what) {
+        case kOpenCalendar:
+        {
+            if (!fDate->IsEnabled() || Window() == NULL)
+                break;
+            BDate date = BDate::CurrentDate(B_LOCAL_TIME);
+            int year, month, day;
+            if (!fDate->IsUnset() && sscanf(fDate->DateText().String(), "%d-%d-%d", &year, &month, &day) == 3)
+                date.SetDate(year, month, day);
+            _CloseCalendar();
+            CalendarWindow* calendar = new CalendarWindow(fDate->ConvertToScreen(BPoint(0, fDate->Bounds().bottom + 2)), date, BMessenger(this));
+            fCalendar = BMessenger(calendar);
+            calendar->Show();
+            fCloseFilter = new CalendarCloseFilter(fCalendar, BMessenger(this));
+            Window()->AddCommonFilter(fCloseFilter);
+            break;
+        }
+        case kCalendarClosed:
+            _CloseCalendar();
+            break;
+        case kDayPicked:
+        {
+            int32 day, month, year;
+            if (message->FindInt32("day", &day) != B_OK || message->FindInt32("month", &month) != B_OK || message->FindInt32("year", &year) != B_OK)
+                break;
+            BString text;
+            text.SetToFormat("%04d-%02d-%02d", (int)year, (int)month, (int)day);
+            const BString before = fDate->DateText();
+            fDate->SetDateText(text.String());
+            fDate->Invalidate();
+            if (text != before)
+                fDate->Invoke();
+            _CloseCalendar();
+            break;
+        }
+        default:
+            BView::MessageReceived(message);
+    }
+}
+
+
 ShojiDateTimeControl::ShojiDateTimeControl(const char* name, BMessage* message)
     :
     BControl(name, "", message, B_WILL_DRAW | B_NAVIGABLE_JUMP),

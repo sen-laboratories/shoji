@@ -6,6 +6,11 @@
 #include <Alert.h>
 #include <Control.h>
 #include <GridLayout.h>
+#include <GroupLayout.h>
+#include <GroupView.h>
+#include <SpaceLayoutItem.h>
+#include <TextView.h>
+#include <math.h>
 #include <StringView.h>
 #include <algorithm>
 #include <map>
@@ -116,6 +121,11 @@ status_t ShojiTemplateView::LookupView(const char* mimeType) {
     fPictureScale = std::min(std::max(archivedViewMsg.GetFloat(SHOJI_FIELD_PICTURE_SCALE, 1), 0.5f), 4.0f);
 
     fEditsText = archivedViewMsg.GetBool(SHOJI_FIELD_TEXT, false);
+    for (const char* name : {SHOJI_FIELD_NOTE_HELPER, SHOJI_FIELD_PICK_DAY, SHOJI_FIELD_ROW_MOVE, SHOJI_FIELD_ROW_WITH}) {
+        const char* value;
+        for (int32 i = 0; archivedViewMsg.FindString(name, i, &value) == B_OK; i++)
+            fOptions.AddString(name, value);
+    }
     fBindings.MakeEmpty();
     BMessage bound;
     for (int32 i = 0; archivedViewMsg.FindMessage(SHOJI_FIELD_ON_COMMIT, i, &bound) == B_OK; i++)
@@ -239,13 +249,13 @@ static BView* UpgradeToDuration(BView* view, const ShojiAttribute& attr, std::ma
 // A day (a birthday, a publication date: a value of type time at midnight UTC) is picked with the date control of the Time preferences, as in the generated forms: the field is replaced, in its
 // place, by the control. A field with no day yet (or a time of day) stays a text field, where a day is typed (2026-05-16); the times that the temporal engine reads (the start of an event,
 // with its fuzzy forms) are text as well. A template that has the control itself is left alone.
-static BView* UpgradeToDate(BView* view, const ShojiAttribute& attr, const char* text, std::map<BGridLayout*, FormRows>& forms)
+static BView* UpgradeToDate(BView* view, const ShojiAttribute& attr, const char* text, std::map<BGridLayout*, FormRows>& forms, bool picked)
 {
     BTextControl* field = dynamic_cast<BTextControl*>(view);
     BView* parent = view->Parent();
     BGridLayout* grid = parent != NULL ? dynamic_cast<BGridLayout*>(parent->GetLayout()) : NULL;
     // (a day that may be missing, the birthday, has the control with no date in it)
-    const bool empty = text[0] == '\0' && ShojiDateControl::IsDayAttribute(attr.name.String());
+    const bool empty = text[0] == '\0' && (ShojiDateControl::IsDayAttribute(attr.name.String()) || picked);
     // the start and the end of something (an event) are a day or a time of day: the control for both. What is no day or time (a fuzzy value: 1994-05~, 202X) stays a text field
     if (field != NULL && grid != NULL && attr.type == B_TIME_TYPE && sen::timeattr::Find(attr.name.String()) != NULL
             && (text[0] == '\0' || ShojiDateTimeControl::IsDateTimeText(text))) {
@@ -282,7 +292,7 @@ static BView* UpgradeToDate(BView* view, const ShojiAttribute& attr, const char*
         date->SetUnsettable(true);
         date->SetUnset();
     } else {
-        date->SetUnsettable(ShojiDateControl::IsDayAttribute(attr.name.String()));
+        date->SetUnsettable(ShojiDateControl::IsDayAttribute(attr.name.String()) || picked);
         date->SetDateText(text);
     }
     // (as in the generated form: as wide as it needs, next to the label)
@@ -347,6 +357,67 @@ static BView* LabelOf(BView* view, const ShojiAttribute& attr, std::map<BGridLay
     return root->FindView(name.String());
 }
 
+// The date control of a row gets a button that drops down a calendar: both stand in the cell of the date.
+static void AddDayPicker(BView* view, std::map<BGridLayout*, FormRows>& forms)
+{
+    ShojiDateControl* date = dynamic_cast<ShojiDateControl*>(view);
+    BView* parent = date != NULL ? date->Parent() : NULL;
+    BGridLayout* grid = parent != NULL ? dynamic_cast<BGridLayout*>(parent->GetLayout()) : NULL;
+    if (grid == NULL || forms.find(grid) == forms.end())
+        return;
+    auto found = forms[grid].rowOfField.find(view);
+    if (found == forms[grid].rowOfField.end())
+        return;
+    const int32 row = found->second;
+    if (!grid->RemoveView(date))
+        return;
+    ShojiDayPicker* picker = new ShojiDayPicker(date);
+    picker->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_VERTICAL_CENTER));
+    grid->AddView(picker, 1, row);
+    forms[grid].rowOfField.erase(view);
+    forms[grid].rowOfField[picker] = row;
+}
+
+// The field of one row (with its label) goes to the end of the row of another; its row stays, empty (a template puts it last).
+static void MoveToRow(BView* moved, BView* with, std::map<BGridLayout*, FormRows>& forms)
+{
+    BTextControl* field = dynamic_cast<BTextControl*>(moved);
+    BView* parent = field != NULL ? field->Parent() : NULL;
+    BGridLayout* grid = parent != NULL ? dynamic_cast<BGridLayout*>(parent->GetLayout()) : NULL;
+    if (grid == NULL || with == NULL || forms.find(grid) == forms.end())
+        return;
+    // (the view in the cell of the grid: the control itself, or what it stands in)
+    BView* cell = with;
+    while (cell != NULL && cell->Parent() != parent)
+        cell = cell->Parent();
+    FormRows& rows = forms[grid];
+    auto from = rows.rowOfField.find(moved);
+    auto to = rows.rowOfField.find(cell);
+    if (from == rows.rowOfField.end() || to == rows.rowOfField.end() || from->second >= (int32) rows.labels.size())
+        return;
+    BView* label = rows.labels[from->second];
+    const int32 row = to->second;
+    if (!grid->RemoveView(cell) || !grid->RemoveView(field) || (label != NULL && !grid->RemoveView(label)))
+        return;
+
+    BGroupView* line = new BGroupView(B_HORIZONTAL, B_USE_DEFAULT_SPACING);
+    line->GroupLayout()->SetInsets(0, 0, 0, 0);
+    line->GroupLayout()->AddView(cell);
+    line->GroupLayout()->AddItem(BSpaceLayoutItem::CreateGlue());
+    if (label != NULL)
+        line->GroupLayout()->AddView(label);
+    line->GroupLayout()->AddView(field);
+    const float width = ceilf(be_plain_font->StringWidth("reflection") + be_plain_font->Size() * 3);
+    field->TextView()->SetExplicitMinSize(BSize(width, B_SIZE_UNSET));
+    field->SetExplicitMaxSize(BSize(width + 8, B_SIZE_UNSET));
+    line->SetExplicitAlignment(BAlignment(B_ALIGN_USE_FULL_WIDTH, B_ALIGN_VERTICAL_CENTER));
+    grid->AddView(line, 1, row);
+    rows.labels[from->second] = NULL;
+    rows.rowOfField.erase(moved);
+    rows.rowOfField.erase(cell);
+    rows.rowOfField[line] = row;
+}
+
 // controls are named after the attributes they show, the others of the template are left alone.
 status_t ShojiTemplateView::Populate(const ShojiAttributeList& attrs, const BMessage* values)
 {
@@ -361,7 +432,11 @@ status_t ShojiTemplateView::Populate(const ShojiAttributeList& attrs, const BMes
             view = UpgradeToList(view, attr, forms);
         } else {
             view = UpgradeToDuration(view, attr, forms);
-            view = UpgradeToDate(view, attr, text.String(), forms);
+            bool picked = false;
+            const char* asked;
+            for (int32 i = 0; fOptions.FindString(SHOJI_FIELD_PICK_DAY, i, &asked) == B_OK; i++)
+                picked = picked || attr.name == asked;
+            view = UpgradeToDate(view, attr, text.String(), forms, picked);
         }
         if (!attr.list.isList)
             UpgradeToLink(view, attr, fMimeType.String(), forms);
@@ -374,6 +449,13 @@ status_t ShojiTemplateView::Populate(const ShojiAttributeList& attrs, const BMes
         if (BControl* control = dynamic_cast<BControl*>(view))
             shoji::SetControlEditable(control, attr.editable);
     }
+
+    // what the template asks of the rows: a calendar beside a date, and a short field at the end of the row of another
+    const char* asked;
+    for (int32 i = 0; fOptions.FindString(SHOJI_FIELD_PICK_DAY, i, &asked) == B_OK; i++)
+        AddDayPicker(fView->FindView(asked), forms);
+    if (fOptions.HasString(SHOJI_FIELD_ROW_MOVE))
+        MoveToRow(fView->FindView(fOptions.GetString(SHOJI_FIELD_ROW_MOVE, "")), fView->FindView(fOptions.GetString(SHOJI_FIELD_ROW_WITH, "")), forms);
 
     // the start and the end of something stand in two rows: one box All day for both, in the middle between them (a form that has only one of them has the box beside it)
     {

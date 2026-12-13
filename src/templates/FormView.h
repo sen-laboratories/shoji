@@ -31,10 +31,13 @@ class FormView : public BGridView {
         void            EditText() { fEditText = true; }
         /** @p message is sent to the application @p target whenever @p attribute was stored, with the file as `refs` */
         void            BindMessage(const char* attribute, const BMessage& message, const char* target);
+        /** what the template asks of the window (ShojiTemplateOptions.h): a string option, which may be added several times */
+        void            AddOption(const char* name, const char* value) { fOptions.AddString(name, value); }
         virtual status_t Archive(BMessage* into, bool deep = true) const;
 
     private:
         int32           fRows;
         bool            fEditText;
         BMessage        fBindings;      // the bound messages, field SHOJI_FIELD_ON_COMMIT
+        BMessage        fOptions;
 };

@@ -22,6 +22,8 @@ class ShojiView
         bool                EditsText() const { return fEditsText; }
         /** the messages that the template bound to attributes (SHOJI_FIELD_ON_COMMIT) */
         const BMessage&     Bindings() const { return fBindings; }
+        /** the archive of the template: what else it asks of the window (ShojiTemplateOptions.h) */
+        const BMessage&     Options() const { return fOptions; }
         virtual bool        IsValid() { return fView != NULL; }
         virtual status_t    Initialize() { return B_OK; }
         // shows the attributes of the MIME type; values holds the text of those that the file has (field per name)
@@ -33,4 +35,5 @@ class ShojiView
         float       fPictureScale;
         bool        fEditsText;
         BMessage    fBindings;
+        BMessage    fOptions;
 };

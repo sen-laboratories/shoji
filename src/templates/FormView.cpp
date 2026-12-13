@@ -86,6 +86,13 @@ status_t FormView::Archive(BMessage* into, bool deep) const
     status_t status = BGridView::Archive(into, deep);
     if (status == B_OK && fEditText)
         status = into->AddBool(SHOJI_FIELD_TEXT, true);
+    char* name;
+    type_code type;
+    int32 count;
+    for (int32 i = 0; status == B_OK && fOptions.GetInfo(B_STRING_TYPE, i, &name, &type, &count) == B_OK; i++) {
+        for (int32 j = 0; status == B_OK && j < count; j++)
+            status = into->AddString(name, fOptions.GetString(name, j, ""));
+    }
     BMessage bound;
     for (int32 i = 0; status == B_OK && fBindings.FindMessage(SHOJI_FIELD_ON_COMMIT, i, &bound) == B_OK; i++)
         status = into->AddMessage(SHOJI_FIELD_ON_COMMIT, &bound);

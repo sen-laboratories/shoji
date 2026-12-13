@@ -22,6 +22,7 @@
 #include <Entry.h>
 #include <Errors.h>
 #include <DataIO.h>
+#include <Directory.h>
 #include <GroupLayout.h>
 #include <GroupView.h>
 #include <SpaceLayoutItem.h>
@@ -39,6 +40,10 @@
 #include <unistd.h>
 
 #include <sen/SenAttributes.h>
+#include <sen/SenList.h>
+#include <sen/SenNote.h>
+#include <sen/SenOntoJournal.h>
+#include <sen/Sensei.h>
 #include <sen/SenOntoPapers.h>
 #include <sen/SenOntoPeople.h>
 #include <sen/SenStripeDialog.h>
@@ -52,6 +57,8 @@
 #include "../templates/FormColumns.h"
 #include "ShojiFormScroller.h"
 #include "ShojiNoteText.h"
+#include "ShojiPluginSettings.h"
+#include "ShojiPropertyList.h"
 #include "../templates/ShojiTemplateOptions.h"
 #include "ShojiLinkLabel.h"
 #include <sen/SenAttrValues.h>
@@ -79,6 +86,9 @@ static const float kPictureHeight = 128;
 static const uint32 kMsgRevert = 'SHrv';
 static const uint32 kMsgSaveText = 'SHsv';
 static const uint32 kMsgTextChoice = 'SHtc';
+static const uint32 kMsgApplyTemplate = 'SHat';
+static const uint32 kMsgNoteSettings = 'SHns';
+static const uint32 kMsgOpenOtherNote = 'SHoo';
 // the lines of text that the editor of a note has at least, and when its window opens
 static const float kMinNoteLines = 6;
 static const float kNoteLines = 18;
@@ -116,6 +126,8 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     fNoteText(NULL),
     fNoteScroll(NULL),
     fAskingText(false),
+    fProperties(NULL),
+    fOpenedName(ref->name),
     fPictureHeight(0),
     fStripe(NULL),
     fNameSync(false)
@@ -193,13 +205,17 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     BView* entity = fEntityView->GetView();
     entity->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, entity->PreferredSize().Height()));
     panel->AddChild(entity);
-    if (fEntityView->EditsText())
+    if (fEntityView->EditsText()) {
+        fNoteHelper = fEntityView->Options().GetString(SHOJI_FIELD_NOTE_HELPER, "");
         AddNoteText(panel);
+    }
 
     // the changes are stored as they are made: this takes them back, to the file as it was opened
     fRevertButton = new BButton("revert", B_TRANSLATE("Revert"), new BMessage(kMsgRevert));
     fRevertButton->SetEnabled(false);
     BGroupView* buttons = new BGroupView(B_HORIZONTAL, 0);
+    if (!fNoteHelper.IsEmpty())
+        buttons->GroupLayout()->AddView(new BButton("settings", B_TRANSLATE("Settings" B_UTF8_ELLIPSIS), new BMessage(kMsgNoteSettings)));
     buttons->GroupLayout()->AddItem(BSpaceLayoutItem::CreateGlue());
     buttons->GroupLayout()->AddView(fRevertButton);
     panel->AddChild(buttons);
@@ -250,7 +266,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     if (fNoteText != NULL) {
         // a note: the editor takes what the window has, which can be made as high as one likes
         const float line = fNoteText->LineHeight();
-        const float base = margin * 2 + formHeight + be_control_look->DefaultItemSpacing();
+        const float base = margin * 2 + formHeight + be_control_look->DefaultItemSpacing() * 2 + fProperties->Height() + 4;
         fScroller->SetHeightLimits(std::min(base + kMinNoteLines * line, screenHeight), B_SIZE_UNLIMITED);
         ResizeTo(std::max(Bounds().Width(), be_plain_font->StringWidth("M") * 60), std::min(base + kNoteLines * line, screenHeight) + MenuBarHeight());
         AlignForm();
@@ -506,6 +522,31 @@ void ShojiWindow::MessageReceived(BMessage* message)
         case kMsgSaveText:
             CommitAll();
             break;
+        case ShojiPropertyList::kChanged:
+            PropertyChanged(*message);
+            break;
+        case kMsgApplyTemplate:
+        {
+            const int32 which = message->GetInt32("which", 0);
+            AskNoteHelper(which == 1 ? sensei::cmd::kNoteTemplate : sensei::cmd::kNoteMoved);
+            break;
+        }
+        case sensei::cmd::kNoteAnswer:
+            NoteAnswered(*message);
+            break;
+        case kMsgNoteSettings:
+            ShowNoteSettings();
+            break;
+        case kMsgOpenOtherNote:
+        {
+            entry_ref other;
+            if (message->GetInt32("which", 0) == 1 && message->FindRef("refs", &other) == B_OK) {
+                BMessage open(B_REFS_RECEIVED);
+                open.AddRef("refs", &other);
+                be_app->PostMessage(&open);
+            }
+            break;
+        }
         case kMsgTextChoice:
         {
             // (closed without an answer: nothing is done, it is asked again when the text is to be stored)
@@ -513,9 +554,10 @@ void ShojiWindow::MessageReceived(BMessage* message)
             fAskingText = false;
             if (fNoteText == NULL || which < 0)
                 break;
-            if (which == 1)
+            if (which == 1) {
                 fNoteText->TakeFileText();
-            else {
+                RefreshProperties();
+            } else {
                 fNoteText->KeepMyText();
                 SaveNoteText();
             }
@@ -551,8 +593,12 @@ void ShojiWindow::MessageReceived(BMessage* message)
         {
             int32 opcode;
             const char* name;
-            if (fNoteText != NULL && message->GetInt32("opcode", 0) == B_STAT_CHANGED && fNoteText->FileChanged() == B_BUSY)
-                AskAboutNoteText();
+            if (fNoteText != NULL && message->GetInt32("opcode", 0) == B_STAT_CHANGED) {
+                if (fNoteText->FileChanged() == B_BUSY)
+                    AskAboutNoteText();
+                else
+                    RefreshProperties();
+            }
             if (message->FindInt32("opcode", &opcode) == B_OK && opcode == B_ATTR_CHANGED
                     && message->FindString("attr", &name) == B_OK) {
                 // the thumbnail that was written after the window was opened is the picture now, and so is a new icon (the logo of the service of an account, which Robin
@@ -700,6 +746,9 @@ void ShojiWindow::AddNoteText(BGroupView* panel)
 {
     fNoteText = new ShojiNoteText(fRef);
     fNoteText->SetTarget(BMessenger(this));
+    fProperties = new ShojiPropertyList("note:properties");
+    fProperties->SetChangeTarget(BMessenger(this));
+    panel->GroupLayout()->AddView(fProperties);
     BScrollView* scroll = new BScrollView("note:scroll", fNoteText, 0, false, true);
     scroll->SetExplicitMinSize(BSize(B_SIZE_UNSET, fNoteText->LineHeight() * kMinNoteLines));
     scroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
@@ -708,8 +757,11 @@ void ShojiWindow::AddNoteText(BGroupView* panel)
     const status_t status = fNoteText->Load();
     if (status != B_OK)
         ShowUserError("Note", "The text of the note could not be read.", status);
-    if (!fWritable)
+    RefreshProperties();
+    if (!fWritable) {
         fNoteText->MakeEditable(false);
+        fProperties->SetEnabled(false);
+    }
     AddShortcut('S', B_COMMAND_KEY, new BMessage(kMsgSaveText));
     AddShortcut('Z', B_COMMAND_KEY, new BMessage(B_UNDO), fNoteText);
 }
@@ -740,6 +792,197 @@ void ShojiWindow::AskAboutNoteText()
     // (no default: it may come up in the middle of typing, and Enter must not answer it)
     alert->SetDefaultButton(NULL);
     alert->Go(new BInvoker(new BMessage(kMsgTextChoice), this));
+}
+
+// the keys of front matter that say what an attribute says
+static const struct {
+    const char* key;
+    const char* attribute;
+} kFrontMatterKeys[] = {
+    {"title", "dc:title"},
+    {"date", "dc:date"},
+    {"kind", "SEN:entryKind"},
+    {"tags", "dc:subject"},
+    {"keywords", "dc:subject"},
+};
+
+void ShojiWindow::RefreshProperties()
+{
+    if (fProperties == NULL || fNoteText == NULL)
+        return;
+    std::vector<ShojiPropertyList::Property> rows;
+    for (const sen::note::Property& property : sen::note::Properties(fNoteText->Front())) {
+        ShojiPropertyList::Property row;
+        row.key = property.key.c_str();
+        row.value = property.value.c_str();
+        row.editable = property.editable;
+        rows.push_back(row);
+    }
+    fProperties->SetProperties(rows);
+}
+
+void ShojiWindow::PropertyChanged(const BMessage& change)
+{
+    if (fNoteText == NULL)
+        return;
+    const BString op = change.GetString("op", "");
+    BString key = change.GetString("key", "");
+    std::string front = fNoteText->Front();
+    if (op == "set")
+        front = sen::note::SetProperty(front, key.String(), change.GetString("value", ""));
+    else if (op == "rename") {
+        front = sen::note::RenameProperty(front, key.String(), change.GetString("name", ""));
+        key = change.GetString("name", "");
+    } else if (op == "remove")
+        front = sen::note::RemoveProperty(front, key.String());
+    fNoteText->SetFront(front);
+    SaveNoteText();
+    RefreshProperties();
+
+    // (a removed key leaves the attribute as it is)
+    if (op == "remove")
+        return;
+    for (const auto& mirrored : kFrontMatterKeys) {
+        if (key.ICompare(mirrored.key) != 0)
+            continue;
+        const ShojiAttribute* attr = FindAttribute(mirrored.attribute);
+        BView* view = FindControl(mirrored.attribute);
+        if (attr == NULL || !attr->editable || view == NULL)
+            break;
+        BString value;
+        for (const sen::note::Property& property : sen::note::Properties(front)) {
+            if (key.ICompare(property.key.c_str()) == 0)
+                value = property.value.c_str();
+        }
+        if (attr->list.isList)
+            value = sen::list::Join(sen::note::SplitTags(value.String()), attr->list.separator).c_str();
+        if (value.IsEmpty())
+            break;
+        shoji::SetControlValue(view, value.String());
+        Commit(mirrored.attribute);
+        break;
+    }
+}
+
+// an attribute was stored: a key of the front matter that says the same follows (none is added)
+void ShojiWindow::SyncFrontMatter(const char* attribute, const BString& value)
+{
+    std::string front = fNoteText->Front();
+    const ShojiAttribute* attr = FindAttribute(attribute);
+    for (const auto& mirrored : kFrontMatterKeys) {
+        if (strcmp(mirrored.attribute, attribute) != 0 || !sen::note::HasProperty(front, mirrored.key))
+            continue;
+        BString text(value);
+        if (attr != NULL && attr->list.isList)
+            text = sen::note::JoinTags(sen::list::Split(value.String(), attr->list.separator)).c_str();
+        front = sen::note::SetProperty(front, mirrored.key, text.String());
+    }
+    if (front == fNoteText->Front())
+        return;
+    fNoteText->SetFront(front);
+    SaveNoteText();
+    RefreshProperties();
+}
+
+// does not block the window: the answer comes back as a message
+void ShojiWindow::AskToApplyTemplate()
+{
+    BString text(B_TRANSLATE("Apply the template for this kind to the note?\n\nWhat you have written is kept."));
+    BAlert* alert = new BAlert(B_TRANSLATE("Template"), text.String(), B_TRANSLATE("Keep the text as it is"), B_TRANSLATE("Apply template"), NULL,
+        B_WIDTH_AS_USUAL, B_IDEA_ALERT);
+    alert->SetShortcut(0, B_ESCAPE);
+    alert->Go(new BInvoker(new BMessage(kMsgApplyTemplate), this));
+}
+
+void ShojiWindow::AskNoteHelper(uint32 what)
+{
+    if (fNoteText == NULL || fNoteHelper.IsEmpty() || !fNoteText->IsEditable())
+        return;
+    BMessage request(what);
+    request.AddString("text", fNoteText->Note().c_str());
+    request.AddString("date", fValues.GetString(sen::onto::journal::attr::kDate, ""));
+    request.AddString("kind", fValues.GetString(sen::onto::journal::attr::kEntryKind, "log"));
+    request.AddString("title", fValues.GetString("dc:title", ""));
+    request.AddString("name", fRef.name);
+    request.AddString("fromDate", fFromDate);
+    request.AddString("fromKind", fFromKind);
+    request.AddMessenger("reply_to", BMessenger(this));
+    status_t result = be_roster->Launch(fNoteHelper.String(), &request);
+    if (result != B_OK && result != B_ALREADY_RUNNING)
+        ShowUserError("Note", "The plugin of the note could not be started.", result);
+}
+
+void ShojiWindow::NoteAnswered(const BMessage& answer)
+{
+    if (fNoteText == NULL || answer.GetInt32("result", B_ERROR) != B_OK)
+        return;
+    const uint32 request = (uint32) answer.GetInt32("request", 0);
+    const char* title;
+    if (answer.FindString("title", &title) == B_OK) {
+        const ShojiAttribute* attr = FindAttribute("dc:title");
+        if (attr != NULL && attr->editable) {
+            shoji::SetControlValue(FindControl("dc:title"), title);
+            Commit("dc:title");
+        }
+    }
+    const char* text;
+    if (answer.FindString("text", &text) == B_OK) {
+        fNoteText->SetNote(text);
+        SaveNoteText();
+        RefreshProperties();
+    }
+    const char* name;
+    if (answer.FindString("name", &name) == B_OK)
+        RenameNote(name);
+    // (the template is applied: now the title and the name of the file follow)
+    if (request == sensei::cmd::kNoteTemplate)
+        AskNoteHelper(sensei::cmd::kNoteMoved);
+    UpdateTitle();
+    UpdateRevertButton();
+}
+
+// the file of the note gets another name; an entry that has it already is not touched, and offered to be opened
+void ShojiWindow::RenameNote(const char* name)
+{
+    BEntry entry(&fRef);
+    BDirectory folder;
+    if (entry.InitCheck() != B_OK || entry.GetParent(&folder) != B_OK)
+        return;
+    BEntry other(&folder, name);
+    if (other.Exists()) {
+        entry_ref ref;
+        if (other.GetRef(&ref) != B_OK)
+            return;
+        BString text(B_TRANSLATE("There is already an entry '%name%'. Open it?"));
+        text.ReplaceAll("%name%", name);
+        BAlert* alert = new BAlert(B_TRANSLATE("Entry"), text.String(), B_TRANSLATE("Not now"), B_TRANSLATE("Open it"));
+        alert->SetShortcut(0, B_ESCAPE);
+        BMessage* open = new BMessage(kMsgOpenOtherNote);
+        open->AddRef("refs", &ref);
+        alert->Go(new BInvoker(open, this));
+        return;
+    }
+    status_t result = entry.Rename(name);
+    if (result == B_OK)
+        result = entry.GetRef(&fRef);
+    if (result != B_OK) {
+        ShowUserError("Note", "The file could not be renamed.", result);
+        return;
+    }
+    fNoteText->SetFile(fRef);
+    UpdateTitle();
+    UpdateRevertButton();
+}
+
+void ShojiWindow::ShowNoteSettings()
+{
+    if (fNoteSettings.IsValid()) {
+        fNoteSettings.SendMessage(ShojiPluginSettingsWindow::kShow);
+        return;
+    }
+    ShojiPluginSettingsWindow* window = new ShojiPluginSettingsWindow(fNoteHelper.String(), B_TRANSLATE("Journal settings"), Frame());
+    fNoteSettings = BMessenger(window);
+    window->Show();
 }
 
 void ShojiWindow::SendBound(const char* attribute)
@@ -1074,6 +1317,14 @@ status_t ShojiWindow::Commit(const char* name)
         }
     }
 
+    // (what the note was before: its plugin is asked what follows a change of these)
+    const bool dayOrKind = fNoteText != NULL && !fNoteHelper.IsEmpty()
+        && (strcmp(name, sen::onto::journal::attr::kDate) == 0 || strcmp(name, sen::onto::journal::attr::kEntryKind) == 0);
+    if (dayOrKind) {
+        fFromDate = fValues.GetString(sen::onto::journal::attr::kDate, "");
+        fFromKind = fValues.GetString(sen::onto::journal::attr::kEntryKind, "log");
+    }
+
     BNode node(&fRef);
     status_t result = node.InitCheck();
     if (result == B_OK)
@@ -1097,6 +1348,16 @@ status_t ShojiWindow::Commit(const char* name)
     }
     UpdateRevertButton();
     SendBound(name);
+    if (fNoteText != NULL)
+        SyncFrontMatter(name, current);
+    if (dayOrKind) {
+        const bool otherKind = strcmp(name, sen::onto::journal::attr::kEntryKind) == 0
+            && (current == "log" || current == "reflection" || current == "plan");
+        if (otherKind)
+            AskToApplyTemplate();
+        else
+            AskNoteHelper(sensei::cmd::kNoteMoved);
+    }
 
     // the end that moved with the start is stored as it is typed
     if (!followedEnd.IsEmpty())
@@ -1201,8 +1462,13 @@ void ShojiWindow::Revert()
         }
     }
     RememberNames();
-    if (fNoteText != NULL && fNoteText->Revert() != B_OK)
-        ShowUserError("Note", "The text of the note could not be put back.", B_ERROR);
+    if (fNoteText != NULL) {
+        if (fNoteText->Revert() != B_OK)
+            ShowUserError("Note", "The text of the note could not be put back.", B_ERROR);
+        RefreshProperties();
+        if (fOpenedName != fRef.name)
+            RenameNote(fOpenedName.String());
+    }
     UpdateTitle();
     UpdateRevertButton();
     // (the page and the icon of an account are not attributes of the form: they follow the handle and the service that are back)
@@ -1621,7 +1887,7 @@ void ShojiWindow::AskAboutExternalChange(const ShojiAttribute& attr, const char*
 // is there anything to go back to: a change in the fields not stored yet, or an attribute that differs from the opened file
 bool ShojiWindow::HasChangesSinceOpen()
 {
-    if (!fDirty.empty() || (fNoteText != NULL && fNoteText->HasChangesSinceOpen()))
+    if (!fDirty.empty() || (fNoteText != NULL && (fNoteText->HasChangesSinceOpen() || fOpenedName != fRef.name)))
         return true;
 
     BNode node(&fRef);

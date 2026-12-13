@@ -8,6 +8,7 @@
 #include <Control.h>
 #include <Messenger.h>
 #include <String.h>
+#include <View.h>
 
 #include <functional>
 
@@ -84,6 +85,29 @@ private:
     std::function<void()> fStateCallback;
     BMessenger          fCalendar;      ///< the calendar that dropped down (it never takes the focus: the form window stays the active one)
     BMessageFilter*     fCloseFilter;   ///< on the window of the form while the calendar is open: a click elsewhere, a key or leaving the window closes it
+};
+
+
+/**
+ * A date control with a button beside it that drops down a calendar (a journal entry). The control keeps its name: it is what the form reads and writes; a day that is picked is
+ * sent as its message, as a day that is typed.
+ */
+class ShojiDayPicker : public BView {
+public:
+    explicit            ShojiDayPicker(ShojiDateControl* date);
+    virtual            ~ShojiDayPicker();
+
+    virtual void        AttachedToWindow();
+    virtual void        DetachedFromWindow();
+    virtual void        MessageReceived(BMessage* message);
+
+private:
+    void                _CloseCalendar();
+
+    ShojiDateControl*   fDate;
+    BButton*            fPick;
+    BMessenger          fCalendar;
+    BMessageFilter*     fCloseFilter;
 };
 
 

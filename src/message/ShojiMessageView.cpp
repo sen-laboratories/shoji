@@ -102,6 +102,7 @@ enum {
     kMsgSelect  = 'MVse',       // a node of the tree was selected
     kMsgTable   = 'MVtb',       // a cell of a table was changed: path, value
     kMsgPopup   = 'MVpu',       // a value was picked from the list that follows a text field: path, value
+    kMsgInvoke  = 'MViv',       // a row of a table was double-clicked: table, row
     kMsgRow     = 'MVrw',       // another row of a table was selected: table
     kMsgAction  = 'MVac',       // a button (kind `button`) was pressed: path
     kMsgTyping  = 'MVty'        // the text of a secret field changed (not kept yet): what depends on it is enabled or not
@@ -384,6 +385,54 @@ void Connect(BView* parent, BHandler* target)
 }
 
 }   // namespace
+
+
+/** A text over several lines (`kind = note`), broken at the words to a width that reads well; with room for `rows` lines at least, so that a text that changes does not move the form. */
+class ShojiNoteView : public BGroupView {
+public:
+    ShojiNoteView(const char* name, int32 rows)
+        :
+        BGroupView(name, B_VERTICAL, 0),
+        fRows(rows)
+    {
+        GroupLayout()->SetInsets(0, 0, 0, 0);
+        SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_TOP));
+    }
+
+    void SetText(const std::string& text)
+    {
+        const float width = be_plain_font->StringWidth("M") * 40;
+        std::vector<std::string> lines(1);
+        for (size_t from = 0; from < text.size();) {
+            size_t to = text.find_first_of(" \n", from);
+            if (to == std::string::npos)
+                to = text.size();
+            const std::string word = text.substr(from, to - from);
+            const std::string longer = lines.back().empty() ? word : lines.back() + " " + word;
+            if (!lines.back().empty() && be_plain_font->StringWidth(longer.c_str()) > width)
+                lines.push_back(word);
+            else
+                lines.back() = longer;
+            if (to < text.size() && text[to] == '\n')
+                lines.push_back(std::string());
+            from = to + 1;
+        }
+        lines.resize(std::max(lines.size(), (size_t)fRows), std::string());
+
+        while (BView* old = ChildAt(0)) {
+            old->RemoveSelf();
+            delete old;
+        }
+        for (const std::string& line : lines) {
+            BStringView* shown = new BStringView("sen:note", line.empty() ? " " : line.c_str());
+            shown->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_VERTICAL_CENTER));
+            GroupLayout()->AddView(shown);
+        }
+    }
+
+private:
+    int32   fRows;
+};
 
 
 // The one handler of a form that the masters (`update_msg`) tell their updates: a master sends them as notices (BHandler::SendNotices) to its observers, the form is the observer of each,
@@ -811,6 +860,20 @@ void ShojiMessageView::MessageReceived(BMessage* message)
         case kMsgRow:
             _PublishUpdate(message->GetString("table", ""));
             break;
+        case kMsgInvoke:
+        {
+            // a double click on a row: the button of the table that the schema names is pressed for it
+            for (const Table& table : fTables) {
+                if (table.path != message->GetString("table", ""))
+                    continue;
+                const std::string key = ChildPath(table.node.empty() ? std::string() : _SchemaKey(table.node), table.name);
+                const std::string button = ChildPath(table.node, _SchemaOf(key).GetString(form::kAttrInvoke, ""));
+                if (_IsBound(button))
+                    _AnswerDefault(button);
+                break;
+            }
+            break;
+        }
         case form::kUpdated:
             _TakeAnswer(*message);
             break;
@@ -1332,6 +1395,16 @@ void ShojiMessageView::_AddField(BGridView* pane, int32* row, const std::string&
     attributes.FindString(form::kAttrKind, &kindText);
     const std::string kind = kindText != NULL ? kindText : "";
 
+    // a text over several lines that only shows: in the column of the controls, or without a label over the whole width
+    if (kind == form::kKindNote) {
+        ShojiNoteView* note = new ShojiNoteView(path.c_str(), attributes.HasString(form::kAttrBindToUpdateMsg) ? 5 : 1);
+        note->SetText(text);
+        const bool spans = *attributes.GetString(form::kAttrLabel, "") == '\0';
+        layout->AddView(note, spans ? 0 : 1, *row, spans ? 2 : 1, 1);
+        (*row)++;
+        return;
+    }
+
     // a button: pressing it asks the owner of the settings to do something (a field of the type bool that is never stored); it stands in the column of the controls
     if (kind == form::kKindButton) {
         BMessage* pressed = new BMessage(kMsgAction);
@@ -1582,17 +1655,34 @@ void ShojiMessageView::_AddField(BGridView* pane, int32* row, const std::string&
             item->SetMarked(true);
             menu->AddItem(item, 0);
         }
-        BMenuField* menuField = new BMenuField(path.c_str(), label.c_str(), menu);
+        // buttons that the schema puts beside the menu (the one that opens the file that is chosen) stand at its right
+        const std::vector<BButton*> besideMenu = _BesideButtons(node, key, field.name);
+        // (a menu field with buttons has no label of its own: its label and its menu are one view, which cannot be in two places)
+        BMenuField* menuField = new BMenuField(path.c_str(), besideMenu.empty() ? label.c_str() : NULL, menu);
         menuField->SetEnabled(fEditable);
         if (help != NULL)
             menuField->SetToolTip(help);
-        BLayoutItem* menuLabel = menuField->CreateLabelLayoutItem();
-        BLayoutItem* menuBar = menuField->CreateMenuBarLayoutItem();
-        // (the menu takes the width of its column: the window can be made wider, and the controls follow)
-        menuBar->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-        menuBar->SetExplicitAlignment(BAlignment(B_ALIGN_USE_FULL_WIDTH, B_ALIGN_VERTICAL_UNSET));
-        layout->AddItem(menuLabel, 0, *row);
-        layout->AddItem(menuBar, 1, *row);
+        if (besideMenu.empty()) {
+            BLayoutItem* menuLabel = menuField->CreateLabelLayoutItem();
+            BLayoutItem* menuBar = menuField->CreateMenuBarLayoutItem();
+            // (the menu takes the width of its column: the window can be made wider, and the controls follow)
+            menuBar->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+            menuBar->SetExplicitAlignment(BAlignment(B_ALIGN_USE_FULL_WIDTH, B_ALIGN_VERTICAL_UNSET));
+            layout->AddItem(menuLabel, 0, *row);
+            layout->AddItem(menuBar, 1, *row);
+        } else {
+            BStringView* fieldLabel = new BStringView("sen:label", label.c_str());
+            fieldLabel->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_VERTICAL_CENTER));
+            menuField->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+            BGroupView* cell = new BGroupView(B_HORIZONTAL, B_USE_DEFAULT_SPACING);
+            cell->GroupLayout()->SetInsets(0, 0, 0, 0);
+            cell->GroupLayout()->AddView(menuField);
+            for (BButton* button : besideMenu)
+                cell->GroupLayout()->AddView(button);
+            cell->SetExplicitAlignment(BAlignment(B_ALIGN_USE_FULL_WIDTH, B_ALIGN_VERTICAL_CENTER));
+            layout->AddView(fieldLabel, 0, *row);
+            layout->AddView(cell, 1, *row);
+        }
         (*row)++;
         return;
     }
@@ -1743,6 +1833,8 @@ void ShojiMessageView::_AddTable(BGridView* pane, int32* row, const std::string&
     ShojiTableControl* table = new ShojiTableControl(entry.path.c_str());
     table->SetMessage(new BMessage(kMsgTable));
     table->SetSelectionMessage(new BMessage(kMsgRow));
+    if (attributes.HasString(form::kAttrInvoke))
+        table->SetInvocationMessage(new BMessage(kMsgInvoke));
     table->SetEditable(fEditable);
     table->SetReorderable(kind == "table" && attributes.GetBool(form::kAttrReorderable, false));
     std::map<std::string, std::vector<float> >::const_iterator widths = fTableWidths.find(entry.path);
@@ -1759,6 +1851,8 @@ void ShojiMessageView::_AddTable(BGridView* pane, int32* row, const std::string&
     std::map<std::string, int32>::const_iterator kept = fTableSelection.find(entry.path);
     if (kept != fTableSelection.end() && kept->second >= 0 && kept->second < table->CountRows())
         table->SelectRow(kept->second);
+    else if (attributes.GetBool(form::kAttrSelectFirst, false) && table->CountRows() > 0)
+        table->SelectRow(0);
 
     BStringView* title = new BStringView("sen:label", label.c_str());
     title->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_TOP));
@@ -1842,7 +1936,11 @@ void ShojiMessageView::_FillTable(ShojiTableControl* control, const Table& table
 
         type_code choicesType = 0;
         int32 choiceCount = 0;
-        if (have == B_BOOL_TYPE) {
+        if (strcmp(attributes.GetString(form::kAttrKind, ""), form::kKindLink) == 0) {
+            cell.kind = ShojiTableControl::kLink;
+            cell.editable = false;
+            cell.detail = text;
+        } else if (have == B_BOOL_TYPE) {
             cell.kind = ShojiTableControl::kBool;
         } else if (attributes.GetInfo(form::kAttrChoices, &choicesType, &choiceCount) == B_OK && choicesType == B_STRING_TYPE && choiceCount > 0) {
             cell.kind = ShojiTableControl::kChoice;
@@ -2314,6 +2412,8 @@ void ShojiMessageView::_SetControlText(BView* control, const std::string& text)
     } else if (ShojiDateControl* date = dynamic_cast<ShojiDateControl*>(control)) {
         if (ShojiDateControl::IsDateText(text.c_str()) && date->DateText() != text.c_str())
             date->SetDateText(text.c_str());
+    } else if (ShojiNoteView* note = dynamic_cast<ShojiNoteView*>(control)) {
+        note->SetText(text);
     } else if (BGroupView* radio = dynamic_cast<BGroupView*>(control)) {
         for (int32 i = 0; i < radio->CountChildren(); i++) {
             BRadioButton* button = dynamic_cast<BRadioButton*>(radio->ChildAt(i));

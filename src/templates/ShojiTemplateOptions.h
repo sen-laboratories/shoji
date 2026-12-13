@@ -13,3 +13,11 @@
 #define SHOJI_FIELD_ON_COMMIT "shoji:onCommit"
 #define SHOJI_FIELD_ON_COMMIT_ATTR "shoji:attribute"
 #define SHOJI_FIELD_ON_COMMIT_TARGET "shoji:target"
+// string: the signature of the plugin of a note (the journal): it applies templates, says what follows a change of the date or the kind (sensei::cmd::kNoteTemplate, kNoteMoved) and
+// has the settings that the button Settings shows
+#define SHOJI_FIELD_NOTE_HELPER "shoji:noteHelper"
+// strings, any number: attributes whose date control has a calendar beside it
+#define SHOJI_FIELD_PICK_DAY "shoji:pickDay"
+// strings: the row of the first attribute is moved to the end of the row of the second (a short field beside a date)
+#define SHOJI_FIELD_ROW_MOVE "shoji:rowMove"
+#define SHOJI_FIELD_ROW_WITH "shoji:rowWith"

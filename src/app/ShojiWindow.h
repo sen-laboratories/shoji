@@ -6,6 +6,7 @@
 
 #include <Bitmap.h>
 #include <Mime.h>
+#include <Messenger.h>
 #include <String.h>
 #include <Window.h>
 
@@ -26,6 +27,7 @@ class BMenuBar;
 class BGroupView;
 class ShojiFormScroller;
 class ShojiNoteText;
+class ShojiPropertyList;
 
 namespace sen {
 class StripeView;
@@ -83,6 +85,16 @@ class ShojiWindow : public BWindow
         void                AddNoteText(BGroupView* panel);
         status_t            SaveNoteText();
         void                AskAboutNoteText();
+        // the front matter of a note: a list above its text; the keys that say what an attribute says (title, date, kind, tags) follow it and set it
+        void                RefreshProperties();
+        void                PropertyChanged(const BMessage& change);
+        void                SyncFrontMatter(const char* attribute, const BString& value);
+        // a note with a plugin of its own (the journal): the template of another kind, what follows a changed date or kind, and the settings
+        void                AskToApplyTemplate();
+        void                AskNoteHelper(uint32 what);
+        void                NoteAnswered(const BMessage& answer);
+        void                RenameNote(const char* name);
+        void                ShowNoteSettings();
         /** sends the messages that the template bound to @p attribute */
         void                SendBound(const char* attribute);
 
@@ -135,6 +147,12 @@ class ShojiWindow : public BWindow
         ShojiNoteText*      fNoteText;
         BView*              fNoteScroll;
         bool                fAskingText;        // the user is asked about a text that others changed
+        ShojiPropertyList*  fProperties;        // the front matter of the note
+        BString             fNoteHelper;        // the signature of the plugin of the note, empty without
+        BString             fFromDate;          // the day and the kind before the change that the helper is asked about
+        BString             fFromKind;
+        BString             fOpenedName;        // the name of the file when it was opened (Revert puts it back)
+        BMessenger          fNoteSettings;      // the window of the settings of the helper, if it is open
         float               fPictureHeight;
         sen::StripeView*    fStripe;            // the picture on the left, which is replaced when the thumbnail of the file is written (the place enricher does that a moment after the window was opened)
         BString             fMimeType;          // the type of the file shown

@@ -42,7 +42,8 @@ public:
     enum Kind {
         kText,
         kBool,
-        kChoice
+        kChoice,
+        kLink               ///< a web address that a click opens; only shows
     };
 
     struct Choice {
@@ -76,6 +77,10 @@ public:
     void                    SetTarget(BHandler* target);
     /** Told to the target (with the name of the control in `table`) when another row is selected, or none: a field that follows the selected row shows its cell. */
     void                    SetSelectionMessage(BMessage* message);
+    /** Told to the target (with `table` and `row`) when a row is double-clicked on a cell that cannot be changed. */
+    void                    SetInvocationMessage(BMessage* message);
+    /** the double click of a row; false if nothing is told */
+    bool                    Invoke(int32 row);
     /** a table that cannot be edited shows the values */
     void                    SetEditable(bool editable);
     bool                    IsEditable() const { return fEditable; }
@@ -163,6 +168,7 @@ private:
     int32                   fColumn;
     BMessage*               fMessage;
     BMessage*               fSelectionMessage;
+    BMessage*               fInvocationMessage;
     BMessenger              fTarget;
     bool                    fEditable;
     bool                    fReorderable;

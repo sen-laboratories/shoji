@@ -95,15 +95,17 @@ void ShojiNoteText::_Show(const std::string& body)
 
 status_t ShojiNoteText::Load()
 {
-    std::string body;
-    const status_t status = _Read(NULL, &body);
+    std::string front, body;
+    const status_t status = _Read(&front, &body);
     if (status != B_OK) {
         MakeEditable(false);
         return status;
     }
     fStored = body;
+    fFront = fStoredFront = front;
     // (as for the attributes: what the file had when it was read is what Revert goes back to; what others write is not taken back)
     fOpened = body;
+    fOpenedFront = front;
     _Show(body);
     fLoaded = true;
     return B_OK;
@@ -112,13 +114,13 @@ status_t ShojiNoteText::Load()
 
 bool ShojiNoteText::IsDirty() const
 {
-    return fLoaded && fStored != Text();
+    return fLoaded && (fStored != Text() || fStoredFront != fFront);
 }
 
 
 bool ShojiNoteText::HasChangesSinceOpen() const
 {
-    return fLoaded && fOpened != Text();
+    return fLoaded && (fOpened != Text() || fOpenedFront != fFront);
 }
 
 
@@ -132,26 +134,29 @@ status_t ShojiNoteText::Save()
     status_t status = _Read(&front, &body);
     if (status != B_OK)
         return status;
-    if (body != fStored)
+    if (body != fStored || front != fStoredFront)
         return B_BUSY;
     sen::note::Document document;
-    document.front = front;
+    document.front = fFront;
     document.body = Text();
     status = _Write(sen::note::Join(document));
-    if (status == B_OK)
+    if (status == B_OK) {
         fStored = document.body;
+        fStoredFront = document.front;
+    }
     return status;
 }
 
 
 status_t ShojiNoteText::FileChanged()
 {
-    std::string body;
-    if (!fLoaded || _Read(NULL, &body) != B_OK || body == fStored)
+    std::string front, body;
+    if (!fLoaded || _Read(&front, &body) != B_OK || (body == fStored && front == fStoredFront))
         return B_OK;
-    if (IsDirty() && body != Text())
+    if (IsDirty() && (body != Text() || front != fFront))
         return B_BUSY;
     fStored = fOpened = body;
+    fFront = fStoredFront = fOpenedFront = front;
     if (body != Text())
         _Show(body);
     return B_OK;
@@ -168,9 +173,11 @@ void ShojiNoteText::TakeFileText()
 
 void ShojiNoteText::KeepMyText()
 {
-    std::string body;
-    if (_Read(NULL, &body) == B_OK)
+    std::string front, body;
+    if (_Read(&front, &body) == B_OK) {
         fStored = fOpened = body;
+        fStoredFront = fOpenedFront = front;
+    }
 }
 
 
@@ -181,11 +188,50 @@ status_t ShojiNoteText::Revert()
     if (!fLoaded)
         return B_OK;
     _Show(fOpened);
+    fFront = fOpenedFront;
     // (compared to the file as it is now)
-    std::string body;
-    if (_Read(NULL, &body) == B_OK)
+    std::string front, body;
+    if (_Read(&front, &body) == B_OK) {
         fStored = body;
+        fStoredFront = front;
+    }
     return Save();
+}
+
+
+void ShojiNoteText::SetFront(const std::string& front)
+{
+    if (!fLoaded || front == fFront)
+        return;
+    fFront = front;
+    _Edited();
+}
+
+
+std::string ShojiNoteText::Note() const
+{
+    sen::note::Document document;
+    document.front = fFront;
+    document.body = Text();
+    return sen::note::Join(document);
+}
+
+
+void ShojiNoteText::SetNote(const std::string& note)
+{
+    if (!fLoaded || !IsEditable())
+        return;
+    const sen::note::Document document = sen::note::Split(note);
+    fFront = document.front;
+    if (document.body != Text()) {
+        // (replaced as a change of the person, which can be undone)
+        SelectAll();
+        Delete();
+        Insert(document.body.data(), document.body.size());
+        Select(TextLength(), TextLength());
+        ScrollToSelection();
+    }
+    _Edited();
 }
 
 

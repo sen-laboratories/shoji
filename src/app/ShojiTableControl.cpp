@@ -18,6 +18,7 @@
 #include <ScrollView.h>
 #include <String.h>
 #include <TextView.h>
+#include <Url.h>
 #include <Window.h>
 
 #include <algorithm>
@@ -145,6 +146,17 @@ StateIconFor(const std::string& state, float size)
 }
 
 
+/** `https://www.example.org/a/b` -> `example.org` */
+static std::string LinkLabel(const std::string& address)
+{
+    const size_t scheme = address.find("://");
+    if (scheme == std::string::npos)
+        return address;
+    const std::string host = address.substr(scheme + 3, address.find('/', scheme + 3) - scheme - 3);
+    return host.compare(0, 4, "www.") == 0 ? host.substr(4) : host;
+}
+
+
 class ShojiTableRowItem : public BListItem {
 public:
     ShojiTableRowItem(ShojiTableControl* table) : BListItem(), fTable(table) {}
@@ -216,6 +228,19 @@ public:
                     owner->DrawString(label.String(), BPoint(field.left + kPadding, baseline));
                     break;
                 }
+                case ShojiTableControl::kLink:
+                {
+                    if (cell.text.empty())
+                        break;
+                    BString label(LinkLabel(cell.text).c_str());
+                    owner->TruncateString(&label, B_TRUNCATE_END, area.Width() - 2 * kPadding);
+                    owner->SetHighColor(IsSelected() ? text : ui_color(B_LINK_TEXT_COLOR));
+                    owner->SetLowColor(background);
+                    owner->DrawString(label.String(), BPoint(area.left + kPadding, baseline));
+                    const float under = baseline + 1;
+                    owner->StrokeLine(BPoint(area.left + kPadding, under), BPoint(area.left + kPadding + owner->StringWidth(label.String()), under));
+                    break;
+                }
                 default:
                 {
                     // (work is going on for the row: a spinner after the text, so that the text does not move when it comes and goes)
@@ -260,10 +285,23 @@ private:
 };
 
 
+static bool IsWebAddress(const std::string& address)
+{
+    return address.compare(0, 8, "https://") == 0 || address.compare(0, 7, "http://") == 0;
+}
+
+
 /** The list: a click uses the cell that it is on, and the arrows go from cell to cell. A table that can be reordered has its rows dragged. */
 class ShojiTableList : public BListView {
 public:
     ShojiTableList(ShojiTableControl* table) : BListView("table rows", B_SINGLE_SELECTION_LIST), fTable(table) {}
+
+    virtual void FrameResized(float width, float height)
+    {
+        BListView::FrameResized(width, height);
+        // (the columns follow the width: every row is drawn again, not only what became visible)
+        Invalidate();
+    }
 
     virtual void MouseDown(BPoint where)
     {
@@ -277,6 +315,11 @@ public:
         if (!IsItemSelected(index))
             Select(index);
         const int32 column = fTable->ColumnAt(where.x, Bounds().Width() + 1);
+        // (a double click on a cell that only shows opens the row)
+        const ShojiTableControl::Cell* clicked = fTable->CellAt(index, column);
+        if (clicked != NULL && clicked->kind != ShojiTableControl::kLink && !fTable->_CanChange(index, column)
+            && Window()->CurrentMessage() != NULL && Window()->CurrentMessage()->GetInt32("clicks", 1) == 2 && fTable->Invoke(index))
+            return;
         if (fTable->IsReorderable() && fTable->fEditable) {
             // (a click is used when the button is let go, a move with the button down is a drag of the row)
             fPressRow = index;
@@ -318,6 +361,12 @@ public:
             if (cell != NULL)
                 tip = cell->detail;
         }
+        // (the cursor of a link over one)
+        const int32 over = transit != B_EXITED_VIEW ? IndexOf(where) : -1;
+        const ShojiTableControl::Cell* link = over >= 0 ? fTable->CellAt(over, fTable->ColumnAt(where.x, Bounds().Width() + 1)) : NULL;
+        BCursor cursor(link != NULL && link->kind == ShojiTableControl::kLink && !link->text.empty() ? B_CURSOR_ID_FOLLOW_LINK
+            : B_CURSOR_ID_SYSTEM_DEFAULT);
+        SetViewCursor(&cursor);
         if (tip != fTip) {
             fTip = tip;
             SetToolTip(fTip.empty() ? (const char*)NULL : fTip.c_str());
@@ -572,6 +621,7 @@ ShojiTableControl::ShojiTableControl(const char* name)
     fColumn(0),
     fMessage(NULL),
     fSelectionMessage(NULL),
+    fInvocationMessage(NULL),
     fEditable(true),
     fReorderable(false),
     fSpinTimer(NULL),
@@ -600,6 +650,7 @@ ShojiTableControl::~ShojiTableControl()
     delete fSpinTimer;
     delete fMessage;
     delete fSelectionMessage;
+    delete fInvocationMessage;
 }
 
 
@@ -867,10 +918,36 @@ void ShojiTableControl::_EndEdit(bool keep, bool refocus)
 }
 
 
+void ShojiTableControl::SetInvocationMessage(BMessage* message)
+{
+    delete fInvocationMessage;
+    fInvocationMessage = message;
+}
+
+
+bool ShojiTableControl::Invoke(int32 row)
+{
+    if (fInvocationMessage == NULL || !fEditable)
+        return false;
+    BMessage message(*fInvocationMessage);
+    message.AddString("table", Name());
+    message.AddInt32("row", row);
+    return fTarget.SendMessage(&message) == B_OK;
+}
+
+
 void ShojiTableControl::_ClickCell(int32 row, int32 column)
 {
     fColumn = column;
     fList->InvalidateItem(row);
+    const Cell* cell = CellAt(row, column);
+    if (cell != NULL && cell->kind == kLink) {
+        if (IsWebAddress(cell->text)) {
+            BUrl url(cell->text.c_str(), true);
+            url.OpenWithPreferredApplication();
+        }
+        return;
+    }
     if (!_CanChange(row, column))
         return;
     switch (fRows[row][column].kind) {
@@ -1152,6 +1229,11 @@ void ShojiTableControl::_Measure()
                     widest = std::max(widest, choices + 24 + kPadding * 2);
                     break;
                 }
+                case kLink:
+                    // (a link shows the host, not the whole address)
+                    allText = false;
+                    widest = std::max(widest, std::min(be_plain_font->StringWidth(LinkLabel(cell.text).c_str()), em * 30) + kPadding * 2 + 2);
+                    break;
                 default:
                     widest = std::max(widest, std::min(be_plain_font->StringWidth(cell.text.c_str()), em * 30) + kPadding * 2 + 2
                         + (cell.state.empty() ? 0 : ceilf(height.ascent + height.descent) + 6));
