@@ -32,6 +32,8 @@
 #include <MimeType.h>
 #include <NodeInfo.h>
 #include <Path.h>
+#include <PathFinder.h>
+#include <StringList.h>
 #include <TextControl.h>
 #include <TranslationUtils.h>
 #include <Url.h>
@@ -298,6 +300,69 @@ float ShojiWindow::PictureSize() const
     return floorf(kPictureHeight * (fEntityView != NULL ? fEntityView->PictureScale() : 1));
 }
 
+// The stamp of a retracted work, a picture with transparency of the package of the Papers ontology.
+static const char* kRetractedStamp = "sen/ontologies/papers/images/retracted-stamp.png";
+
+static bool IsRetracted(BNode& node)
+{
+    BString status;
+    return node.ReadAttrString(sen::onto::papers::attr::kStatus, &status) == B_OK && status == "retracted";
+}
+
+// A retracted work shows it: the stamp lies across its picture, as transparent as it is drawn. The picture that comes in is replaced (and stays as it is if there is no
+// stamp). Blended here: app_server is not asked to scale a bitmap with transparency (it can crash, see sento/docs/haiku-issues.md).
+static BBitmap* StampRetracted(BBitmap* picture)
+{
+    if (picture == NULL || !picture->IsValid() || (picture->ColorSpace() != B_RGB32 && picture->ColorSpace() != B_RGBA32))
+        return picture;
+    BStringList paths;
+    if (BPathFinder::FindPaths(B_FIND_PATH_DATA_DIRECTORY, kRetractedStamp, B_FIND_PATH_EXISTING_ONLY, paths) != B_OK || paths.IsEmpty())
+        return picture;
+    BBitmap* drawing = BTranslationUtils::GetBitmapFile(paths.StringAt(0).String());
+    if (drawing == NULL || drawing->ColorSpace() != B_RGBA32) {
+        delete drawing;
+        return picture;
+    }
+
+    // as wide as the picture, as far as its height allows it
+    const int32 width = picture->Bounds().IntegerWidth() + 1, height = picture->Bounds().IntegerHeight() + 1;
+    const float ratio = (drawing->Bounds().Height() + 1) / (drawing->Bounds().Width() + 1);
+    BBitmap* stamp = sen::ScaleDown(drawing, std::max(1.0f, floorf(std::min(width * ratio, (float)height))));
+    delete drawing;
+    BBitmap* stamped = new BBitmap(BRect(0, 0, width - 1, height - 1), B_RGBA32);
+    if (stamp == NULL || !stamp->IsValid() || !stamped->IsValid()) {
+        delete stamp;
+        delete stamped;
+        return picture;
+    }
+
+    const bool hasAlpha = picture->ColorSpace() == B_RGBA32;
+    const int32 stampWidth = stamp->Bounds().IntegerWidth() + 1, stampHeight = stamp->Bounds().IntegerHeight() + 1;
+    const int32 left = (width - stampWidth) / 2, top = (height - stampHeight) / 2;
+    for (int32 y = 0; y < height; y++) {
+        const uint8* from = (const uint8*)picture->Bits() + y * picture->BytesPerRow();
+        uint8* to = (uint8*)stamped->Bits() + y * stamped->BytesPerRow();
+        for (int32 x = 0; x < width; x++, from += 4, to += 4) {
+            const uint32 below = hasAlpha ? from[3] : 255;
+            uint32 above = 0;
+            const uint8* ink = NULL;
+            if (x >= left && x < left + stampWidth && y >= top && y < top + stampHeight) {
+                ink = (const uint8*)stamp->Bits() + (y - top) * stamp->BytesPerRow() + (x - left) * 4;
+                above = ink[3];
+            }
+            // (one over the other: what each counts is how opaque it is, so that the stamp also shows where the picture has nothing, as beside an icon)
+            const uint32 rest = below * (255 - above) / 255;
+            const uint32 alpha = above + rest;
+            for (int channel = 0; channel < 3; channel++)
+                to[channel] = alpha == 0 ? 0 : ((above > 0 ? ink[channel] * above : 0) + from[channel] * rest) / alpha;
+            to[3] = alpha;
+        }
+    }
+    delete stamp;
+    delete picture;
+    return stamped;
+}
+
 // The thumbnail of the file (the standard attribute Media:Thumbnail, an encoded image, as Tracker and BERT have it),
 // scaled down to the height; else the icon of the file, which is a vector icon and so as sharp as it is large.
 BBitmap* ShojiWindow::LoadPicture(float height, BBitmap** full)
@@ -305,6 +370,7 @@ BBitmap* ShojiWindow::LoadPicture(float height, BBitmap** full)
     if (full != NULL)
         *full = NULL;
     BNode node(&fRef);
+    const bool retracted = IsRetracted(node);
     attr_info info;
     if (node.GetAttrInfo(kAttrThumbnail, &info) == B_OK && info.size > 0 && info.size <= kMaxThumbnailSize) {
         BMallocIO data;
@@ -319,6 +385,12 @@ BBitmap* ShojiWindow::LoadPicture(float height, BBitmap** full)
                 delete thumbnail;
             // a document of several pages is a stack of sheets (drawn here: the thumbnail is its first page)
             if (scaled != NULL) {
+                // (on the first page only: before the other sheets are put under it)
+                if (retracted) {
+                    scaled = StampRetracted(scaled);
+                    if (full != NULL)
+                        *full = StampRetracted(*full);
+                }
                 const int32 sheets = sen::SheetsUnder(PageCount());
                 if (full != NULL)
                     *full = sen::StackSheets(*full, sheets);
@@ -329,7 +401,7 @@ BBitmap* ShojiWindow::LoadPicture(float height, BBitmap** full)
 
     BBitmap* icon = new BBitmap(BRect(0, 0, height - 1, height - 1), B_RGBA32);
     if (icon->IsValid() && BNodeInfo::GetTrackerIcon(&fRef, icon, (icon_size)(int)height) == B_OK)
-        return icon;
+        return retracted ? StampRetracted(icon) : icon;
 
     delete icon;
     return NULL;
@@ -557,7 +629,8 @@ void ShojiWindow::MessageReceived(BMessage* message)
                     && message->FindString("attr", &name) == B_OK) {
                 // the thumbnail that was written after the window was opened is the picture now, and so is a new icon (the logo of the service of an account, which Robin
                 // puts when the service is changed)
-                if (strcmp(name, kAttrThumbnail) == 0 || strcmp(name, "BEOS:ICON") == 0 || strcmp(name, kAttrPageCount) == 0)
+                if (strcmp(name, kAttrThumbnail) == 0 || strcmp(name, "BEOS:ICON") == 0 || strcmp(name, kAttrPageCount) == 0
+                        || strcmp(name, sen::onto::papers::attr::kStatus) == 0)
                     RefreshPicture();
                 if (!fPendingPlace.IsEmpty() && shoji::IsRelationAttribute(name) && shoji::OpenLinkedPlace(fRef, fPendingPlace.String()))
                     fPendingPlace = "";
