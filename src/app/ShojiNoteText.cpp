@@ -13,6 +13,8 @@
 
 #include <sen/SenNote.h>
 
+#include "ShojiFontControl.h"
+
 // the typing has stopped for this long: the text is stored
 static const bigtime_t kSaveDelay = 3000000;
 static const off_t kMaxNoteSize = 8 * 1024 * 1024;
@@ -24,7 +26,8 @@ ShojiNoteText::ShojiNoteText(const entry_ref& file)
     fFile(file),
     fRunner(NULL),
     fLoaded(false),
-    fShowing(false)
+    fShowing(false),
+    fStyled(false)
 {
     SetStylable(false);
     SetWordWrap(true);
@@ -78,6 +81,51 @@ status_t ShojiNoteText::_Write(const std::string& text)
 }
 
 
+void ShojiStyleText(BTextView* view, const sen::note::Style& style)
+{
+    BFont font(be_plain_font);
+    ShojiSetFont(&font, style.font, style.face);
+    if (style.size > 0)
+        font.SetSize(style.size);
+
+    int red = 0, green = 0, blue = 0;
+    rgb_color text = ui_color(B_DOCUMENT_TEXT_COLOR);
+    if (sen::note::ParseColor(style.background, &red, &green, &blue)) {
+        const rgb_color paper = make_color(red, green, blue);
+        view->SetViewColor(paper);
+        view->SetLowColor(paper);
+        // (the colour of the text is told by the paper, not by the theme of the system)
+        text = (red * 299 + green * 587 + blue * 114) / 1000 > 128 ? make_color(30, 30, 30) : make_color(235, 235, 235);
+    } else {
+        view->SetViewUIColor(B_DOCUMENT_BACKGROUND_COLOR);
+        view->SetLowUIColor(B_DOCUMENT_BACKGROUND_COLOR);
+    }
+    view->SetFontAndColor(&font, B_FONT_ALL, &text);
+    view->Invalidate();
+}
+
+
+// only the text is styled: the front matter is shown as properties above it, as the rest of the window
+void ShojiNoteText::_ApplyStyle()
+{
+    const sen::note::Style style = sen::note::StyleOf(fFront);
+    if (style.IsEmpty() && !fStyled)
+        return;
+    fStyle = style;
+    fStyled = !style.IsEmpty();
+    ShojiStyleText(this, style);
+}
+
+
+void ShojiNoteText::AttachedToWindow()
+{
+    BTextView::AttachedToWindow();
+    // (the view takes the colours of the system when it is attached)
+    fStyled = fStyled || !sen::note::StyleOf(fFront).IsEmpty();
+    _ApplyStyle();
+}
+
+
 void ShojiNoteText::_Show(const std::string& body)
 {
     int32 start = 0, finish = 0;
@@ -107,6 +155,7 @@ status_t ShojiNoteText::Load()
     fOpened = body;
     fOpenedFront = front;
     _Show(body);
+    _ApplyStyle();
     fLoaded = true;
     return B_OK;
 }
@@ -159,6 +208,8 @@ status_t ShojiNoteText::FileChanged()
     fFront = fStoredFront = fOpenedFront = front;
     if (body != Text())
         _Show(body);
+    if (!(sen::note::StyleOf(fFront) == fStyle))
+        _ApplyStyle();
     return B_OK;
 }
 
@@ -189,6 +240,7 @@ status_t ShojiNoteText::Revert()
         return B_OK;
     _Show(fOpened);
     fFront = fOpenedFront;
+    _ApplyStyle();
     // (compared to the file as it is now)
     std::string front, body;
     if (_Read(&front, &body) == B_OK) {
@@ -204,6 +256,8 @@ void ShojiNoteText::SetFront(const std::string& front)
     if (!fLoaded || front == fFront)
         return;
     fFront = front;
+    if (!(sen::note::StyleOf(fFront) == fStyle))
+        _ApplyStyle();
     _Edited();
 }
 
@@ -231,6 +285,8 @@ void ShojiNoteText::SetNote(const std::string& note)
         Select(TextLength(), TextLength());
         ScrollToSelection();
     }
+    if (!(sen::note::StyleOf(fFront) == fStyle))
+        _ApplyStyle();
     _Edited();
 }
 

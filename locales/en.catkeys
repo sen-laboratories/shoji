@@ -1,22 +1,27 @@
-1	English	application/x-vnd.sen-labs.shoji	2346342325
+1	English	application/x-vnd.sen-labs.shoji	3591406888
 The text of the note was changed outside of Shoji while you were editing it.	ShojiWindow		The text of the note was changed outside of Shoji while you were editing it.
+Edit	ShojiPropertyList		Edit
 Same as	PersonView		Same as
 Quit	ShojiMessageWindow		Quit
 Semantic Type	ShojiWindow		Semantic Type
 Publications	ReferenceView		Publications
+Open it	ShojiWindow		Open it
 Keywords	PaperView		Keywords
 Location	PersonView		Location
 The abstract of the work, a file of its own beside it: a click on the label opens it.	ShojiWindow		The abstract of the work, a file of its own beside it: a click on the label opens it.
 Service	AccountView		Service
 Attendees	EventView		Attendees
+Meta	ShojiWindow	the front matter of a note; short, it stands in the column of the labels	Meta
 Address	PlaceView		Address
 '%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%	ShojiWindow		'%label%' was changed outside of Shoji while you are editing it.\n\nNew value:  %theirs%\nYour value:  %yours%
 The file could not be written.	ShojiMessageWindow		The file could not be written.
 Shoji is the default application of 1 file type.	ShojiSettingsWindow		Shoji is the default application of 1 file type.
 Job title	PersonView		Job title
 Topics	ReferenceView		Topics
+Template	ShojiWindow		Template
 First name	PersonView		First name
 Type	PlaceView		Type
+Not now	ShojiWindow		Not now
 Edit	ShojiListControl		Edit
 (empty)	ShojiWindow		(empty)
 Last name	PersonView		Last name
@@ -35,21 +40,24 @@ This repeat says more than can be set here; OK replaces it.	ShojiWindow		This re
 Copy value	ShojiMessageInspector		Copy value
 End	EventView		End
 E-Mail	ContactView		E-Mail
-years	ShojiWindow		years
 Repeats	EventView		Repeats
+years	ShojiWindow		years
 Settings…	ShojiWindow		Settings…
 E-Mail	InstitutionView		E-Mail
 Abstract	ReferenceView		Abstract
 All day	ShojiDateTimeControl		All day
 Delete	ShojiMessageInspector		Delete
 New…	ShojiMessageInspector		New…
+No front matter: double-click to add a property.	ShojiPropertyList		No front matter: double-click to add a property.
 ZIP code	ContactView		ZIP code
 Same as	PlaceView		Same as
 DOI	ReferenceView		DOI
+New	ShojiTableControl		New
 Quit	ShojiWindow		Quit
+Defaults	ShojiPluginSettings		Defaults
+Where the event takes place; click the label to find the place.	EventView		Where the event takes place; click the label to find the place.
 Revert	ShojiMessageWindow		Revert
 Language	BookView		Language
-Where the event takes place; click the label to find the place.	EventView		Where the event takes place; click the label to find the place.
 OK	ShojiSettingsWindow		OK
 Authors	ReferenceView		Authors
 cites %total% works (%local% local)	ShojiWindow		cites %total% works (%local% local)
@@ -64,7 +72,9 @@ Company	PersonView		Company
 Picture credit	PlaceView		Picture credit
 Date	JournalView		Date
 Delete	ShojiListControl		Delete
+ (not installed)	ShojiFontControl		 (not installed)
 No file types	ShojiSettingsWindow		No file types
+As usual	ShojiFontControl		As usual
 Region	PlaceView		Region
 cites %total% work (%local% local)	ShojiWindow		cites %total% work (%local% local)
 Oh no.	ShojiMessageWindow		Oh no.
@@ -79,6 +89,7 @@ Homepage	InstitutionView		Homepage
 Start	EventView		Start
 Attendance	EventView		Attendance
 Semantic Type	AccountView		Semantic Type
+Keep the text as it is	ShojiWindow		Keep the text as it is
 Full text	PaperView		Full text
 Authors	BookView		Authors
 Phone	InstitutionView		Phone
@@ -95,17 +106,19 @@ Citations	PaperView		Citations
 View	ShojiMessageWindow		View
 Description	InstitutionView		Description
 Full name	PersonView		Full name
+Apply template	ShojiWindow		Apply template
 Title	PaperView		Title
 Country	PlaceView		Country
 Citations	ReferenceView		Citations
 Inspector	ShojiMessageWindow		Inspector
-days	ShojiWindow		days
 Accounts	PersonView		Accounts
-Semantic Type	JournalView		Semantic Type
-Settings…	ShojiMessageWindow		Settings…
+days	ShojiWindow		days
+The plugin could not be started: %error%	ShojiPluginSettings		The plugin could not be started: %error%
 After	ShojiWindow		After
+Settings…	ShojiMessageWindow		Settings…
 New…	ShojiListControl		New…
 File	ShojiWindow		File
+The quick brown fox jumps over the lazy dog.	ShojiFontControl		The quick brown fox jumps over the lazy dog.
 Revert	ShojiWindow		Revert
 Birthday	PersonView		Birthday
 Company	ContactView		Company
@@ -119,11 +132,13 @@ Doesn't repeat	ShojiWindow		Doesn't repeat
 Description	PlaceView		Description
 File	ShojiMessageWindow		File
 The value is not valid for this attribute, the previous one has been restored.	ShojiWindow		The value is not valid for this attribute, the previous one has been restored.
+Journal settings	ShojiWindow		Journal settings
 About Shoji	ShojiWindow		About Shoji
 Cited as	ReferenceView		Cited as
 Revert to defaults	ShojiSettingsWindow		Revert to defaults
 Copy path key	ShojiMessageInspector		Copy path key
 times	ShojiWindow		times
+Apply the template for this kind to the note?\n\nWhat you have written is kept.	ShojiWindow		Apply the template for this kind to the note?\n\nWhat you have written is kept.
 Groups	PersonView		Groups
 Semantic Type	BookView		Semantic Type
 Abstract	ShojiWindow		Abstract
@@ -142,29 +157,35 @@ Location	EventView		Location
 This file has no attributes to show.	ShojiGenericFormView		This file has no attributes to show.
 1 page	ShojiWindow		1 page
 Ends	ShojiWindow		Ends
+Preview	ShojiMessageView		Preview
 Same as	InstitutionView		Same as
+There is already an entry '%name%'. Open it?	ShojiWindow		There is already an entry '%name%'. Open it?
 Country	InstitutionView		Country
 A type that has no template gets a form made from its attributes.	ShojiSettingsWindow		A type that has no template gets a form made from its attributes.
 Semantic Type	InstitutionView		Semantic Type
 Semantic Type	PlaceView		Semantic Type
 Open	ShojiListControl		Open
+Apply template…	ShojiWindow		Apply template…
 ROR	InstitutionView		ROR
 Name	ContactView		Name
 OK	ShojiLinkLabel		OK
-About Shoji	ShojiMessageWindow		About Shoji
 Use the new text	ShojiWindow		Use the new text
+About Shoji	ShojiMessageWindow		About Shoji
 Other names	InstitutionView		Other names
 Title	EventView		Title
 This is not an e-mail address.	ShojiLinkLabel		This is not an e-mail address.
 Tags	JournalView		Tags
 Hours, minutes and seconds: 01:55:00	ShojiDurationControl		Hours, minutes and seconds: 01:55:00
-Source	ReferenceView		Source
+Revert	ShojiPluginSettings		Revert
 Photo license	PersonView		Photo license
+Source	ReferenceView		Source
 Publisher	BookView		Publisher
 Published in	PaperView		Published in
 The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher.	ShojiLinkLabel		The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher.
 Pages	BookView		Pages
 The value is not valid for '%field%': %detail%\nThe previous value has been restored.	ShojiMessageWindow		The value is not valid for '%field%': %detail%\nThe previous value has been restored.
+Suggested…	ShojiFontControl		Suggested…
+There are no settings.	ShojiPluginSettings		There are no settings.
 Shoji is not the default application of any file type.	ShojiSettingsWindow		Shoji is not the default application of any file type.
 months	ShojiWindow		months
 Topics	InstitutionView		Topics
@@ -174,6 +195,7 @@ This is not an address that a web browser can open.	ShojiLinkLabel		This is not 
 Full text	ReferenceView		Full text
 Find source	ShojiLinkLabel		Find source
 Shoji Settings	ShojiSettingsWindow		Shoji Settings
+New…	ShojiPropertyList		New…
 Works	InstitutionView		Works
 Never	ShojiWindow		Never
 Mobile	ContactView		Mobile
@@ -187,16 +209,21 @@ Country	ContactView		Country
 (removed)	ShojiWindow		(removed)
 Handle or address…	ShojiWindow		Handle or address…
 Event Type	EventView		Event Type
+Delete	ShojiTableControl		Delete
 ORCID	PersonView		ORCID
 City	InstitutionView		City
+Open	ShojiPropertyList		Open
 Nickname	PersonView		Nickname
+The plugin does not answer.	ShojiPluginSettings		The plugin does not answer.
 Groups	ContactView		Groups
 On	ShojiWindow	the last day of a repeat	On
 Date	ReferenceView		Date
+Cancel	ShojiMessageView		Cancel
 Picture license	PlaceView		Picture license
 Detail: %detail%	ShojiWindow		Detail: %detail%
 Every	ShojiWindow		Every
 Longitude	PlaceView		Longitude
+Preview of %name%	ShojiMessageView		Preview of %name%
 Description	AccountView		Description
 Cited %total% times (%local% local)	ShojiWindow		Cited %total% times (%local% local)
 Cancel	ShojiWindow		Cancel
@@ -204,6 +231,7 @@ Open access	ReferenceView		Open access
 Shoji Entity Viewer	ShojiWindow		Shoji Entity Viewer
 Associate Shoji with:	ShojiSettingsWindow		Associate Shoji with:
 Web site	PlaceView		Web site
+Pick a day from the calendar	ShojiDateTimeControl		Pick a day from the calendar
 New	ShojiListControl		New
 City	PlaceView		City
 The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…	ShojiWindow		The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…
@@ -213,17 +241,19 @@ Handle	AccountView		Handle
 Authors	PaperView		Authors
 Latitude	PlaceView		Latitude
 Homepage	PersonView		Homepage
+Delete	ShojiPropertyList		Delete
 Semantic Type	PaperView		Semantic Type
 Repeat	ShojiWindow		Repeat
 Language	ReferenceView		Language
 OpenAlex	ReferenceView		OpenAlex
 Duration	EventView		Duration
 Kind of work	ReferenceView		Kind of work
+Entry	ShojiWindow		Entry
 City	ContactView		City
 Semantic Type	ReferenceView		Semantic Type
 Searches the web for the title and the author. Enter the address of the page here, then enrich.	ShojiLinkLabel		Searches the web for the title and the author. Enter the address of the page here, then enrich.
 Could not store the value of '%label%'.\n	ShojiWindow		Could not store the value of '%label%'.\n
 Oh no.	ShojiWindow		Oh no.
-Replaces the application of those types, e.g. People for the contacts.	ShojiSettingsWindow		Replaces the application of those types, e.g. People for the contacts.
 Meeting URL	EventView		Meeting URL
+Replaces the application of those types, e.g. People for the contacts.	ShojiSettingsWindow		Replaces the application of those types, e.g. People for the contacts.
 arXiv	ReferenceView		arXiv

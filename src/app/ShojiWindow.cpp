@@ -23,10 +23,14 @@
 #include <Errors.h>
 #include <DataIO.h>
 #include <Directory.h>
+#include <GridLayout.h>
 #include <GroupLayout.h>
 #include <GroupView.h>
+#include <LayoutItem.h>
 #include <SpaceLayoutItem.h>
 #include <algorithm>
+#include <set>
+#include <vector>
 #include <cmath>
 #include <cstdio>
 #include <fs_attr.h>
@@ -58,6 +62,7 @@
 #include "ShojiPublications.h"
 #include "ShojiAbstract.h"
 #include "../templates/FormColumns.h"
+#include "ShojiFoldHeader.h"
 #include "ShojiFormScroller.h"
 #include "ShojiNoteText.h"
 #include "ShojiPluginSettings.h"
@@ -91,6 +96,7 @@ static const uint32 kMsgSaveText = 'SHsv';
 static const uint32 kMsgTextChoice = 'SHtc';
 static const uint32 kMsgApplyTemplate = 'SHat';
 static const uint32 kMsgNoteSettings = 'SHns';
+static const uint32 kMsgFoldFront = 'SHff';
 static const uint32 kMsgOpenOtherNote = 'SHoo';
 // the lines of text that the editor of a note has at least, and when its window opens
 static const float kMinNoteLines = 6;
@@ -269,7 +275,12 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     if (fNoteText != NULL) {
         // a note: the editor takes what the window has, which can be made as high as one likes
         const float line = fNoteText->LineHeight();
-        const float base = margin * 2 + formHeight + be_control_look->DefaultItemSpacing() * 2 + fProperties->Height() + 4;
+        float front = 0;
+        if (!fFrontRow->IsHidden(fFrontRow)) {
+            front = fProperties->IsHidden(fProperties) ? fFrontHeader->PreferredSize().Height() : fProperties->Height();
+            front += be_control_look->DefaultItemSpacing();
+        }
+        const float base = margin * 2 + formHeight + be_control_look->DefaultItemSpacing() * 2 + front + 4;
         fScroller->SetHeightLimits(std::min(base + kMinNoteLines * line, screenHeight), B_SIZE_UNLIMITED);
         ResizeTo(std::max(Bounds().Width(), be_plain_font->StringWidth("M") * 60), std::min(base + kNoteLines * line, screenHeight) + MenuBarHeight());
         AlignForm();
@@ -607,6 +618,10 @@ void ShojiWindow::MessageReceived(BMessage* message)
         case sensei::cmd::kNoteAnswer:
             NoteAnswered(*message);
             break;
+        case kMsgFoldFront:
+            // (the arrow only opens and folds: the setting is read when the window is opened or activated, so the block does not vanish under the mouse)
+            ShowFrontMatter(false);
+            break;
         case kMsgNoteSettings:
             ShowNoteSettings();
             break;
@@ -822,7 +837,15 @@ void ShojiWindow::AddNoteText(BGroupView* panel)
     fNoteText->SetTarget(BMessenger(this));
     fProperties = new ShojiPropertyList("note:properties");
     fProperties->SetChangeTarget(BMessenger(this));
-    panel->GroupLayout()->AddView(fProperties);
+    fFrontHeader = new ShojiFoldHeader("note:fold", B_TRANSLATE_COMMENT("Meta", "the front matter of a note; short, it stands in the column of the labels"), new BMessage(kMsgFoldFront));
+    // (in the two columns of the form above: the name beside the first line, the list where the fields are)
+    fFrontHeader->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_TOP));
+    BGroupView* row = new BGroupView(B_HORIZONTAL, be_control_look->DefaultItemSpacing());
+    row->GroupLayout()->AddView(fFrontHeader);
+    row->GroupLayout()->AddView(fProperties);
+    row->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_TOP));
+    panel->GroupLayout()->AddView(row);
+    fFrontRow = row;
     BScrollView* scroll = new BScrollView("note:scroll", fNoteText, 0, false, true);
     scroll->SetExplicitMinSize(BSize(B_SIZE_UNSET, fNoteText->LineHeight() * kMinNoteLines));
     scroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
@@ -832,12 +855,65 @@ void ShojiWindow::AddNoteText(BGroupView* panel)
     if (status != B_OK)
         ShowUserError("Note", "The text of the note could not be read.", status);
     RefreshProperties();
+    ShowFrontMatter();
     if (!fWritable) {
         fNoteText->MakeEditable(false);
         fProperties->SetEnabled(false);
     }
     AddShortcut('S', B_COMMAND_KEY, new BMessage(kMsgSaveText));
     AddShortcut('Z', B_COMMAND_KEY, new BMessage(B_UNDO), fNoteText);
+}
+
+// The front matter of a note is shown only if the settings of the journal ask for it (`meta_block`: none, folded or open); the arrow beside it opens and folds it.
+void ShojiWindow::ShowFrontMatter(bool readSettings)
+{
+    if (fFrontHeader == NULL || fProperties == NULL || fFrontRow == NULL)
+        return;
+    const BString setting = readSettings ? BString(sen::note::SettingValue(sen::note::NoteSettingsText(), "meta_block").c_str()) : fMetaSetting;
+    const bool shown = setting == "folded" || setting == "open";
+    // (the setting says how the block starts; what was opened or folded by hand stays until the setting is changed)
+    if (setting != fMetaSetting) {
+        fMetaSetting = setting;
+        fFrontHeader->SetValue(setting == "open" ? B_CONTROL_ON : B_CONTROL_OFF);
+    }
+    const bool open = shown && fFrontHeader->Value() == B_CONTROL_ON;
+    // (IsHidden(view) tells of the view itself, also while the window is not yet shown)
+    if (shown == fFrontRow->IsHidden(fFrontRow))
+        shown ? fFrontRow->Show() : fFrontRow->Hide();
+    if (open == fProperties->IsHidden(fProperties))
+        open ? fProperties->Show() : fProperties->Hide();
+
+    // the column of the labels of the form and this label are equally wide
+    float width = fFrontHeader->ContentWidth();
+    // (a form restored from its archive is a plain view with the grid as its layout, not a BGridView)
+    BView* form = fEntityView == NULL ? NULL : fEntityView->GetView();
+    BGridLayout* grid = form == NULL ? NULL : dynamic_cast<BGridLayout*>(form->GetLayout());
+    if (grid != NULL) {
+        // (for a cell that is covered by what spans both columns BGridLayout::ItemAt() returns a mark that is no item: only what is among the items is one)
+        std::set<BLayoutItem*> items;
+        BLayout* layout = grid;
+        for (int32 i = 0; i < layout->CountItems(); i++)
+            items.insert(layout->ItemAt(i));
+        // (a list spans both columns and has its label inside: it is not a label itself)
+        std::vector<ShojiListControl*> lists;
+        for (int32 i = 0; i < grid->CountRows(); i++) {
+            BLayoutItem* item = grid->ItemAt(0, i);
+            BView* view = items.count(item) > 0 ? item->View() : NULL;
+            if (view == NULL)
+                continue;
+            if (ShojiListControl* list = dynamic_cast<ShojiListControl*>(view)) {
+                lists.push_back(list);
+                width = std::max(width, list->LabelWidth());
+            } else
+                width = std::max(width, view->PreferredSize().Width());
+        }
+        grid->SetMinColumnWidth(0, shown ? width : B_SIZE_UNSET);
+        for (ShojiListControl* list : lists)
+            list->SetLabelWidth(shown ? width : list->LabelWidth());
+        grid->InvalidateLayout();
+    }
+    fFrontHeader->SetExplicitMinSize(BSize(width, B_SIZE_UNSET));
+    fFrontHeader->SetExplicitMaxSize(BSize(width, B_SIZE_UNSET));
 }
 
 status_t ShojiWindow::SaveNoteText()
@@ -1105,6 +1181,7 @@ void ShojiWindow::WindowActivated(bool active)
         CommitAll();
     else {
         RefreshAbstract();     // (it may have been edited in its own window meanwhile)
+        ShowFrontMatter();     // (the settings of the journal may have been changed)
         if (fNoteText != NULL && fNoteText->FileChanged() == B_BUSY)
             AskAboutNoteText();
     }
@@ -1450,7 +1527,7 @@ status_t ShojiWindow::Commit(const char* name)
         SyncFrontMatter(name, current);
     if (dayOrKind) {
         const bool otherKind = strcmp(name, sen::onto::journal::attr::kEntryKind) == 0
-            && (current == "log" || current == "reflection" || current == "plan");
+            && (current == "log" || current == "reflection" || current == "plan" || current == "spark");
         if (otherKind)
             AskToApplyTemplate();
         else

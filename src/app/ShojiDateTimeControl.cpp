@@ -340,10 +340,14 @@ ShojiDayPicker::ShojiDayPicker(ShojiDateControl* date)
     SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
     fPick = new PickButton("pick", new BMessage(kOpenCalendar));
     fPick->SetToolTip(B_TRANSLATE("Pick a day from the calendar"));
-    BGroupLayout* layout = new BGroupLayout(B_HORIZONTAL, be_control_look->DefaultLabelSpacing());
+    // the button belongs to the date and sits close to it; room that the picker gets beyond the two stays behind the button (both have a fixed size, so a layout
+    // would spread it between them as a gap)
+    BGroupLayout* layout = new BGroupLayout(B_HORIZONTAL, 2.0);
+    layout->SetInsets(0, 0, 0, 0);
     SetLayout(layout);
     layout->AddView(date);
     layout->AddView(fPick);
+    layout->AddItem(BSpaceLayoutItem::CreateGlue());
 }
 
 

@@ -10,7 +10,12 @@
 #include <Messenger.h>
 #include <TextView.h>
 
+#include <sen/SenNoteStyle.h>
+
 class BMessageRunner;
+
+/** the text of @p view in the font, size and background that @p style says (what it does not say: the usual ones); the colour of the letters is told by the background */
+void ShojiStyleText(BTextView* view, const sen::note::Style& style);
 
 /**
  * The text of a Markdown note, edited below its form. The front matter of the file is not shown in the text: the window shows its keys in a list above it, which changes it through
@@ -60,12 +65,15 @@ class ShojiNoteText : public BTextView {
         virtual void        InsertText(const char* text, int32 length, int32 offset, const text_run_array* runs);
         virtual void        DeleteText(int32 start, int32 finish);
         virtual void        MakeFocus(bool focus = true);
+        virtual void        AttachedToWindow();
 
     private:
         status_t            _Read(std::string* front, std::string* body) const;
         status_t            _Write(const std::string& text);
         void                _Show(const std::string& body);
         void                _Edited();
+        /** the font and background that the front matter says for the text (SenNoteStyle.h) */
+        void                _ApplyStyle();
 
         entry_ref           fFile;
         BMessenger          fTarget;
@@ -77,4 +85,6 @@ class ShojiNoteText : public BTextView {
         std::string         fOpenedFront;
         bool                fLoaded;
         bool                fShowing;       // the view sets the text itself: no change of the person
+        sen::note::Style    fStyle;         // as it is applied
+        bool                fStyled;        // a style was applied
 };

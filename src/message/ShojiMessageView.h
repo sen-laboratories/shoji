@@ -87,6 +87,7 @@ public:
     int32                   CountPopupMenus() const { return (int32)fFilterMenus.size(); }
     virtual void            AttachedToWindow();
     virtual void            DetachedFromWindow();
+    virtual void            Pulse();
     virtual void            MessageReceived(BMessage* message);
 
 private:
@@ -112,11 +113,24 @@ private:
     void                    _BuildTree();
     void                    _AddNodes(const BMessage& message, const std::string& prefix, const std::string& key, int32 level);
     void                    _ShowNode(const std::string& path);
+    bool                    _OnlyTablesDiffer(const BMessage& settings, const BMessage* schema) const;
+    void                    _RefillTables(const BMessage& settings);
     void                    _FillPane(BGridView* pane, const std::string& node);
     void                    _Learn(const std::string& node, const BMessage& message);
     /** the buttons that the schema puts beside a field (`beside`): made here, placed by the field */
     /** a text field without a label of its own, as it stands beside a check box */
     BTextControl*           _PlainTextControl(const std::string& path, const std::string& text, bool secret, const char* help);
+    std::string             _RowActionPath(const std::string& path);
+    std::string             _QuestionOf(const std::string& path);    ///< what is asked before the button is pressed, if anything
+    void                    _AskFirst(const BMessage& press, const std::string& path, const std::string& acts, const std::string& question);
+    /** the buttons that act on a selected row (`row_of`) can be used while a row is selected */
+    void                    _UpdateRowButtons();
+    /** selects the row that was asked to be added, once the table has it */
+    void                    _SelectNewRow(ShojiTableControl* control, const std::string& tablePath);
+    /** the window of a `preview` button: opened, shows the selected row as it is now, and closed when its table is gone */
+    void                    _OpenPreview(const std::string& button);
+    void                    _UpdatePreview();
+    void                    _ClosePreview();
     std::vector<BButton*>   _BesideButtons(const std::string& node, const std::string& key, const std::string& partner);
     void                    _AddTable(BGridView* pane, int32* row, const std::string& node, const std::string& key, const std::string& name, const std::string& kind);
     void                    _FillTable(ShojiTableControl* control, const Table& table);
@@ -171,6 +185,8 @@ private:
     BMessenger              fTarget;
     bool                    fEditable;
     BString                 fRootLabel;
+    bool                    fBuiltEditable = true;      ///< what the pane that is shown was made with
+    BString                 fBuiltRootLabel;
     std::string             fNode;                      ///< the path of the node that is shown
     std::vector<std::string> fTextPaths;                ///< the text fields of the pane that is shown
     std::map<std::string, std::string> fBesideFields;           ///< the text fields that stand in the line of a check box (`beside`): by the name of the check box
@@ -201,6 +217,12 @@ private:
         std::string button, line, text, tip;
     };
     std::vector<Waiting>    fWaitingButtons;
+    std::vector<std::string> fRowButtons;               ///< the buttons with `row_of` of the pane that is shown
+    std::vector<BView*>     fTableTitles;               ///< the titles of the tables whose buttons stand in their line: given the width of the labels
+    std::map<std::string, std::string> fNewButtons;     ///< the buttons that add a row (`new_button`): the table of each
+    std::map<std::string, int32> fNewRow;               ///< the row that a table is to select when it has it (the one that was added)
+    BMessenger              fPreview;                   ///< the preview window, while there is one
+    std::string             fPreviewButton;             ///< and the button that opened it
     std::map<std::string, std::vector<float> > fTableWidths;    ///< the widths that the user gave the columns of a table, by its path: kept when the pane is made again
 
     BSplitView*             fSplit;

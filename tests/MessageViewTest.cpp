@@ -7,19 +7,23 @@
 // target is told, the refusal of a value that does not fit, lists, nested messages, Revert and Defaults. Build and run on Haiku, in a session with a desktop:
 //   g++ -std=c++20 -Isrc/app -Isrc/message -I/boot/home/config/non-packaged/develop/headers -isystem /boot/system/develop/headers/private/shared
 //       -isystem /boot/system/develop/headers/private/interface tests/MessageViewTest.cpp src/message/ShojiMessageView.cpp src/app/ShojiListControl.cpp
-//       src/app/ShojiTableControl.cpp src/app/ShojiDateControl.cpp
+//       src/app/ShojiTableControl.cpp src/app/ShojiDateControl.cpp src/app/ShojiFontControl.cpp
+//       src/app/ShojiPreviewWindow.cpp src/app/ShojiNoteText.cpp src/app/ShojiFoldHeader.cpp
 //       src/app/ShojiFormScroller.cpp src/app/ShojiStateIcon.cpp src/templates/FormColumns.cpp -Isrc/templates -o /tmp/message-view-test -lbe -lshared
 //       -ltranslation -llocalestub && /tmp/message-view-test [screenshot [node] | write file | date file]  (one command)
 // With an argument, a window with the form stays for 25 seconds, for a screenshot (the second argument is the node of the tree to show, e.g. `nested.items_01`).
 
 #include "ShojiMessageView.h"
 #include "ShojiDateControl.h"
+#include "ShojiFoldHeader.h"
+#include "ShojiFontControl.h"
 #include "ShojiListControl.h"
 #include "ShojiTableControl.h"
 
 #include <Application.h>
 #include <Box.h>
 #include <Screen.h>
+#include <Alert.h>
 #include <ScrollBar.h>
 #include <Button.h>
 #include <CheckBox.h>
@@ -1377,6 +1381,387 @@ TestLongPage(TestWindow* w)
 }
 
 
+// A font with its size (`kind = font`), bound to the selected row of a table, and a button that acts on that row (`row_of`).
+static void
+TestFont(TestWindow* w)
+{
+    font_family plain;
+    font_style face;
+    be_plain_font->GetFamilyAndStyle(&plain, &face);
+
+    BMessage settings, schema;
+    for (const char* name : {"a", "b"}) {
+        BMessage row;
+        row.AddString("name", name);
+        BMessage style, paper, styled;
+        style.AddString(form::kUpdateValue, strcmp(name, "a") == 0 ? "No Such Family||16" : "||");
+        paper.AddString(form::kUpdateValue, strcmp(name, "a") == 0 ? "#fbf7ee" : "*");
+        styled.AddString(form::kUpdateValue, name);
+        row.AddMessage("style", &style);
+        row.AddMessage("paper", &paper);
+        row.AddMessage("styled", &styled);
+        settings.AddMessage("templates", &row);
+    }
+    settings.AddString("styled", "");
+    settings.AddString("style", "||");
+    settings.AddString("paper", "*");
+    settings.AddBool("preview", false);
+    BMessage table;
+    table.AddString(form::kAttrKind, form::kKindTable);
+    table.AddString(form::kAttrUpdateMsg, "TSTf");
+    schema.AddMessage("templates", &table);
+    BMessage styled, style, paper, preview;
+    styled.AddBool(form::kAttrReadOnly, true);
+    styled.AddString(form::kAttrBindToUpdateMsg, "TSTf");
+    schema.AddMessage("styled", &styled);
+    style.AddString(form::kAttrKind, form::kKindFont);
+    style.AddString(form::kAttrChoices, plain);
+    style.AddString(form::kAttrBindToUpdateMsg, "TSTf");
+    schema.AddMessage("style", &style);
+    paper.AddString(form::kAttrKind, form::kKindChoice);
+    paper.AddString(form::kAttrChoices, "*");
+    paper.AddString(form::kAttrChoices, "#fbf7ee");
+    paper.AddString(form::kAttrBindToUpdateMsg, "TSTf");
+    schema.AddMessage("paper", &paper);
+    preview.AddString(form::kAttrKind, form::kKindButton);
+    preview.AddString(form::kAttrBeside, "style");
+    preview.AddString(form::kAttrRowOf, "templates");
+    schema.AddMessage("preview", &preview);
+    w->view->SetData(settings, &schema, NULL);
+    w->Settle();
+
+    ShojiTableControl* templates = Table(w, "templates");
+    ShojiFontControl* font = dynamic_cast<ShojiFontControl*>(w->view->ControlFor("style"));
+    BMenuField* paperField = dynamic_cast<BMenuField*>(w->view->ControlFor("paper"));
+    BButton* previewButton = dynamic_cast<BButton*>(w->view->ControlFor("preview"));
+    CHECK(templates != NULL && font != NULL && paperField != NULL && previewButton != NULL);
+    if (templates == NULL || font == NULL || paperField == NULL || previewButton == NULL)
+        return;
+    // no row: the button does nothing
+    w->Reset();
+    previewButton->Invoke();
+    w->Settle();
+    CHECK(w->actions == 0);
+    // a row is selected: its font (also one that is not installed) and paper
+    templates->SelectRow(0);
+    w->Settle();
+    CHECK(font->Value() == "No Such Family||16");
+    CHECK(paperField->Menu()->FindMarked() != NULL && paperField->Menu()->IndexOf(paperField->Menu()->FindMarked()) == 1);
+    BStringView* line = dynamic_cast<BStringView*>(w->view->ControlFor("styled"));
+    CHECK(line != NULL && strcmp(line->Text(), "a") == 0);
+    w->Reset();
+    previewButton->Invoke();
+    w->Settle();
+    CHECK(w->actions == 1 && w->lastAction == "templates_00.preview");
+    templates->SelectRow(1);
+    w->Settle();
+    CHECK(font->Value() == "||");
+    // choosing a family (what its menu item sends) tells the row
+    w->Reset();
+    BMessage chosen('SFfn');
+    chosen.AddString("family", plain);
+    chosen.AddString("style", "");
+    BMessenger(font).SendMessage(&chosen);
+    w->Settle();
+    w->Settle();
+    const std::string value = std::string(plain) + "||";
+    CHECK(w->lastPath == "templates_01.style.value" && w->lastValue == value);
+    CHECK(font->Value() == value);
+}
+
+
+// The buttons that add and remove rows (`new_button`, `delete_button`), and the window of a `preview` button that follows the selected row.
+static void
+TestRows(TestWindow* w)
+{
+    BMessage schema;
+    BMessage table;
+    table.AddString(form::kAttrKind, form::kKindTable);
+    table.AddString(form::kAttrNewButton, "add");
+    table.AddString(form::kAttrDeleteButton, "remove");
+    schema.AddMessage("rows", &table);
+    BMessage add, remove, preview;
+    add.AddString(form::kAttrLabel, "+");
+    add.AddString(form::kAttrKind, form::kKindButton);
+    add.AddString(form::kAttrBeside, "rows");
+    schema.AddMessage("add", &add);
+    remove.AddString(form::kAttrLabel, "-");
+    remove.AddString(form::kAttrKind, form::kKindButton);
+    remove.AddString(form::kAttrBeside, "rows");
+    remove.AddString(form::kAttrRowOf, "rows");
+    schema.AddMessage("remove", &remove);
+    preview.AddString(form::kAttrKind, form::kKindPreview);
+    preview.AddString(form::kAttrRowOf, "rows");
+    preview.AddString(form::kAttrPreviewText, "sample");
+    preview.AddString(form::kAttrPreviewFont, "font");
+    preview.AddString(form::kAttrPreviewColor, "paper");
+    schema.AddMessage("preview", &preview);
+    // a button beside the preview that asks first, where the row has a question
+    BMessage apply;
+    apply.AddString(form::kAttrLabel, "Apply to all");
+    apply.AddString(form::kAttrKind, form::kKindButton);
+    apply.AddString(form::kAttrBeside, "preview");
+    apply.AddString(form::kAttrRowOf, "rows");
+    apply.AddString(form::kAttrConfirmText, "question");
+    schema.AddMessage("apply", &apply);
+
+    auto settings = [](int count, const char* first) {
+        BMessage message;
+        for (int i = 0; i < count; i++) {
+            BMessage row;
+            row.AddString("name", BString().SetToFormat("row %d", i));
+            BMessage sample, font, paper;
+            const std::string text = "---\nkind: log\n---\ntext " + std::to_string(i) + "\n";
+            sample.AddString(form::kUpdateValue, i == 0 ? first : text.c_str());
+            font.AddString(form::kUpdateValue, "||18");
+            paper.AddString(form::kUpdateValue, "#fbf7ee");
+            row.AddMessage("sample", &sample);
+            row.AddMessage("font", &font);
+            row.AddMessage("paper", &paper);
+            BMessage question;
+            question.AddString(form::kUpdateValue, i == 1 ? "Replace them?" : "");
+            row.AddMessage("question", &question);
+            message.AddMessage("rows", &row);
+        }
+        message.AddBool("add", false);
+        message.AddBool("remove", false);
+        message.AddBool("preview", false);
+        message.AddBool("apply", false);
+        return message;
+    };
+    w->view->SetData(settings(2, "one\n"), &schema, NULL);
+    w->Settle();
+
+    ShojiTableControl* rows = Table(w, "rows");
+    BButton* adds = dynamic_cast<BButton*>(w->view->ControlFor("add"));
+    BButton* removes = dynamic_cast<BButton*>(w->view->ControlFor("remove"));
+    BButton* shows = dynamic_cast<BButton*>(w->view->ControlFor("preview"));
+    CHECK(rows != NULL && adds != NULL && removes != NULL && shows != NULL);
+    if (rows == NULL || adds == NULL || removes == NULL || shows == NULL)
+        return;
+    BView* list = rows->FindView("table rows");
+    CHECK(list != NULL && !removes->IsEnabled());
+    // Delete does nothing without a row, and presses the button with one; Insert adds
+    w->Reset();
+    list->KeyDown("\x7f", 1);
+    w->Settle();
+    CHECK(w->actions == 0);
+    rows->SelectRow(1);
+    w->Settle();
+    CHECK(removes->IsEnabled());
+    const char del = B_DELETE, insert = B_INSERT;
+    list->KeyDown(&del, 1);
+    w->Settle();
+    CHECK(w->actions == 1 && w->lastAction == "rows_01.remove");
+    w->Reset();
+    list->KeyDown(&insert, 1);
+    w->Settle();
+    CHECK(w->actions == 1 && w->lastAction == "add");
+    // the owner answers with one row more: it is selected, and the table is filled (the form is not made anew)
+    ShojiTableControl* const kept = rows;
+    w->view->SetData(settings(3, "one\n"), &schema, NULL);
+    w->Settle();
+    rows = Table(w, "rows");
+    CHECK(rows == kept && kept->SelectedRow() == 2);
+    // a row less than the selected one: the last is selected
+    w->view->SetData(settings(2, "one\n"), &schema, NULL);
+    w->Settle();
+    CHECK(Table(w, "rows") == kept && kept->CountRows() == 2 && kept->SelectedRow() == 1);
+    // something else than a table differs: the form is made anew
+    BMessage other = settings(3, "one\n");
+    other.ReplaceBool("add", true);
+    w->view->SetData(other, &schema, NULL);
+    w->Settle();
+    CHECK(Table(w, "rows") != kept);
+    w->view->SetData(settings(3, "one\n"), &schema, NULL);
+    w->Settle();
+    rows = Table(w, "rows");
+    CHECK(rows != NULL);
+    if (rows == NULL)
+        return;
+
+    // the button beside the preview: in its line, pressed at once without a question, else only after the second button of the alert
+    shows = dynamic_cast<BButton*>(w->view->ControlFor("preview"));
+    BButton* applies = dynamic_cast<BButton*>(w->view->ControlFor("apply"));
+    CHECK(applies != NULL && shows != NULL && applies->Parent() == shows->Parent());
+    if (applies != NULL) {
+        rows->SelectRow(0);
+        w->Settle();
+        w->Reset();
+        applies->Invoke();
+        w->Settle();
+        CHECK(w->actions == 1 && w->lastAction == "rows_00.apply");
+        rows->SelectRow(1);
+        w->Settle();
+        for (int32 answer = 0; answer < 2; answer++) {
+            w->Reset();
+            applies->Invoke();
+            w->Settle();
+            w->Settle();
+            CHECK(w->actions == 0);
+            BAlert* alert = NULL;
+            for (int32 i = 0; i < be_app->CountWindows(); i++) {
+                if (BAlert* found = dynamic_cast<BAlert*>(be_app->WindowAt(i)))
+                    alert = found;
+            }
+            CHECK(alert != NULL);
+            if (alert != NULL && alert->Lock()) {
+                alert->ButtonAt(answer)->Invoke();
+                alert->Unlock();
+            }
+            w->Settle();
+            w->Settle();
+            CHECK(answer == 0 ? w->actions == 0 : w->actions == 1 && w->lastAction == "rows_01.apply");
+        }
+    }
+
+    // the preview: a window that shows the selected row and follows it
+    shows = dynamic_cast<BButton*>(w->view->ControlFor("preview"));
+    rows->SelectRow(1);
+    w->Settle();
+    const int32 before = be_app->CountWindows();
+    w->Reset();
+    shows->Invoke();
+    w->Settle();
+    w->Settle();
+    CHECK(w->actions == 0 && be_app->CountWindows() == before + 1);
+    BWindow* shown = NULL;
+    for (int32 i = 0; i < be_app->CountWindows(); i++) {
+        if (be_app->WindowAt(i)->Lock()) {
+            if (be_app->WindowAt(i)->FindView("preview:text") != NULL)
+                shown = be_app->WindowAt(i);
+            be_app->WindowAt(i)->Unlock();
+        }
+    }
+    CHECK(shown != NULL);
+    if (shown == NULL)
+        return;
+    auto text = [shown]() {
+        std::string found;
+        if (shown->Lock()) {
+            found = dynamic_cast<BTextView*>(shown->FindView("preview:text"))->Text();
+            shown->Unlock();
+        }
+        return found;
+    };
+    CHECK(text() == "text 1\n");
+    if (shown->Lock()) {
+        BTextView* view = dynamic_cast<BTextView*>(shown->FindView("preview:text"));
+        CHECK(!view->IsEditable());
+        BFont font;
+        rgb_color color;
+        view->GetFontAndColor(0, &font, &color);
+        CHECK(font.Size() == 18 && view->ViewColor().red == 0xfb && view->ViewColor().blue == 0xee);
+        // (the front matter is no part of the preview)
+        CHECK(shown->FindView("preview:front") == NULL);
+        shown->Unlock();
+    }
+    rows->SelectRow(0);
+    w->Settle();
+    CHECK(text() == "one\n");
+    w->view->SetData(settings(3, "changed\n"), &schema, NULL);
+    w->Settle();
+    w->Settle();
+    CHECK(text() == "changed\n");
+    // a change in a control that is bound to the row shows at once, before the owner has answered
+    BMessage bound = schema, detail, master;
+    master = table;
+    master.AddString(form::kAttrUpdateMsg, "TSTr");
+    bound.ReplaceMessage("rows", &master);
+    detail.AddString(form::kAttrKind, form::kKindChoice);
+    detail.AddString(form::kAttrChoices, "#fbf7ee");
+    detail.AddString(form::kAttrChoices, "#eef3fa");
+    detail.AddString(form::kAttrBindToUpdateMsg, "TSTr");
+    bound.AddMessage("paper", &detail);
+    BMessage values = settings(3, "changed\n");
+    values.AddString("paper", "#fbf7ee");
+    w->view->SetData(values, &bound, NULL);
+    w->Settle();
+    w->Settle();
+    BMenuField* paper = dynamic_cast<BMenuField*>(w->view->ControlFor("paper"));
+    CHECK(paper != NULL);
+    if (paper != NULL) {
+        BMenuItem* other = paper->Menu()->ItemAt(1);
+        CHECK(other != NULL);
+        if (other != NULL && other->Message() != NULL) {
+            BMessage chosen(*other->Message());
+            other->Messenger().SendMessage(&chosen);
+            w->Settle();
+            w->Settle();
+            if (shown->Lock()) {
+                CHECK(shown->FindView("preview:text")->ViewColor().blue == 0xfa);
+                shown->Unlock();
+            }
+        }
+    }
+    // a form without that table closes it
+    BMessage nothing;
+    w->view->SetData(nothing);
+    w->Settle();
+    w->Settle();
+    CHECK(be_app->CountWindows() == before);
+}
+
+
+// A box in the box of a group (`subgroup`): it is inside, and its controls are in line with those outside.
+static void
+TestSubgroup(TestWindow* w)
+{
+    BMessage settings, schema;
+    int order = 0;
+    for (const char* name : {"a", "b", "c"}) {
+        settings.AddString(name, name);
+        BMessage field;
+        field.AddString(form::kAttrLabel, name);
+        field.AddString(form::kAttrGroup, "Outer");
+        if (strcmp(name, "b") == 0)
+            field.AddString(form::kAttrSubgroup, "Inner");
+        field.AddInt32(form::kAttrOrder, order++);
+        schema.AddMessage(name, &field);
+    }
+    w->view->SetData(settings, &schema, NULL);
+    w->Settle();
+    BTextControl* a = TextField(w, "a");
+    BTextControl* b = TextField(w, "b");
+    BTextControl* c = TextField(w, "c");
+    CHECK(a != NULL && b != NULL && c != NULL);
+    if (a == NULL || b == NULL || c == NULL)
+        return;
+    auto box = [](BView* view) {
+        BView* parent = view->Parent();
+        while (parent != NULL && dynamic_cast<BBox*>(parent) == NULL)
+            parent = parent->Parent();
+        return parent;
+    };
+    CHECK(box(a) != NULL && box(a) == box(c) && box(b) != box(a) && box(box(b)) == box(a));
+    auto left = [](BTextControl* control) { return control->TextView()->ConvertToScreen(BPoint(0, 0)).x; };
+    CHECK(fabsf(left(a) - left(b)) <= 1 && fabsf(left(a) - left(c)) <= 1);
+}
+
+
+// The arrow with a name beside it that folds a block away (the front matter of a note): a click and the keys turn it.
+static void
+TestFoldHeader(TestWindow* w)
+{
+    ShojiFoldHeader* header = new ShojiFoldHeader("fold", "Meta", new BMessage('fold'));
+    w->AddChild(header);
+    CHECK(header->Value() == B_CONTROL_OFF);
+    header->MouseDown(BPoint(1, 1));
+    CHECK(header->Value() == B_CONTROL_ON);
+    header->KeyDown(" ", 1);
+    CHECK(header->Value() == B_CONTROL_OFF);
+    const char enter = B_ENTER;
+    header->KeyDown(&enter, 1);
+    CHECK(header->Value() == B_CONTROL_ON);
+    header->SetEnabled(false);
+    header->MouseDown(BPoint(1, 1));
+    CHECK(header->Value() == B_CONTROL_ON);
+    CHECK(header->PreferredSize().width >= header->ContentWidth());
+    header->RemoveSelf();
+    delete header;
+}
+
+
 int main(int argc, char** argv)
 {
     BApplication app("application/x-vnd.sen-labs.shoji-message-view-test");
@@ -1440,9 +1825,13 @@ int main(int argc, char** argv)
     TestReorder(window);
     TestEmptyAndBusy(window);
     TestBinding(window);
+    TestFont(window);
+    TestRows(window);
+    TestSubgroup(window);
     TestKeyService(window);
     TestLongPage(window);
     TestPopup(window);
+    TestFoldHeader(window);
     window->Quit();
     TestNoTree();
 

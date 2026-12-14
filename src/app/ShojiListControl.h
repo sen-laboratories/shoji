@@ -51,6 +51,11 @@ public:
                         ShojiListControl(const char* name, char separator, const char* label = NULL, float divider = 0, alignment labelAlignment = B_ALIGN_LEFT);
     virtual            ~ShojiListControl();
 
+    /** the width that the label was made with (0: there is none, or it has its own) */
+    float               LabelWidth() const { return fLabelWidth; }
+    /** a wider column of labels in the form that the list stands in: the label follows */
+    void                SetLabelWidth(float width);
+
     /** The values of the list from a text (the attribute) in the format of the list; nothing is edited yet. */
     void                SetListText(const char* text);
     /** The text of the attribute: the one that was set if nothing was changed, else the values joined. */
@@ -132,6 +137,7 @@ private:
     BString             fOriginal;
     BMessage*           fModificationMessage;
     bool                fFillsHeight;
+    float               fLabelWidth;
     BMessenger          fExternal;
     BMessage            fChoices;       // "label" and "hint" of the items that add a value of a kind, "any": the label of the one that adds any
     BString             fIconType;      // the type whose icon the values show

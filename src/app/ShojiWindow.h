@@ -26,6 +26,7 @@ class BMenuBar;
 
 class BGroupView;
 class ShojiFormScroller;
+class ShojiFoldHeader;
 class ShojiNoteText;
 class ShojiPropertyList;
 
@@ -87,6 +88,8 @@ class ShojiWindow : public BWindow
         void                AskAboutNoteText();
         // the front matter of a note: a list above its text; the keys that say what an attribute says (title, date, kind, tags) follow it and set it
         void                RefreshProperties();
+        /** shows of the front matter of a note what the settings of the journal and the arrow ask for */
+        void                ShowFrontMatter(bool readSettings = true);
         void                PropertyChanged(const BMessage& change);
         void                SyncFrontMatter(const char* attribute, const BString& value);
         // a note with a plugin of its own (the journal): the template of another kind, what follows a changed date or kind, and the settings
@@ -145,6 +148,9 @@ class ShojiWindow : public BWindow
         BGroupView*         fPanel;
         ShojiFormScroller*  fScroller;
         ShojiNoteText*      fNoteText;
+        ShojiFoldHeader*    fFrontHeader = NULL;    ///< folds the front matter of a note away, if that is shown at all
+        BView*              fFrontRow = NULL;       ///< that label and the front matter beside it
+        BString             fMetaSetting;           ///< the setting that the block was last set up for
         BView*              fNoteScroll;
         bool                fAskingText;        // the user is asked about a text that others changed
         ShojiPropertyList*  fProperties;        // the front matter of the note

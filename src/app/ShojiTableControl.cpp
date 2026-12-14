@@ -3,10 +3,12 @@
  * SPDX-FileCopyrightText: 2026 SEN Labs e.U.
  */
 #include "ShojiTableControl.h"
+#include "ShojiContextMenu.h"
 #include "ShojiStateIcon.h"
 
 #include <ControlLook.h>
 #include <Bitmap.h>
+#include <Catalog.h>
 #include <Cursor.h>
 #include <Handler.h>
 #include <ListItem.h>
@@ -25,6 +27,9 @@
 #include <map>
 #include <math.h>
 #include <string.h>
+
+#undef B_TRANSLATION_CONTEXT
+#define B_TRANSLATION_CONTEXT "ShojiTableControl"
 
 namespace {
 
@@ -109,6 +114,8 @@ private:
 
 
 const uint32 kMsgSpin = 'TBsp';
+const uint32 kMsgAddRow = 'TBad';         // New of the context menu
+const uint32 kMsgRemoveRow = 'TBrm';      // and Delete
 
 /** A spinner of eight dots in a ring that fade, the strongest one in front and the ones behind it fainter, moving on a step at a time: in the box, in the color of the text. */
 static void
@@ -307,6 +314,17 @@ public:
     {
         fTable->_EndEdit(true, false);
         const int32 index = IndexOf(where);
+        // (a right click selects and offers what can be done: it never uses the cell that it is on)
+        const BMessage* current = Window()->CurrentMessage();
+        if (current != NULL && (current->GetInt32("buttons", 0) & B_SECONDARY_MOUSE_BUTTON) != 0) {
+            MakeFocus(true);
+            if (index >= 0)
+                Select(index);
+            else
+                DeselectAll();
+            fTable->_ShowMenu(ConvertToScreen(where));
+            return;
+        }
         if (index < 0) {
             BListView::MouseDown(where);
             return;
@@ -317,6 +335,9 @@ public:
         const int32 column = fTable->ColumnAt(where.x, Bounds().Width() + 1);
         // (a double click on a cell that only shows opens the row)
         const ShojiTableControl::Cell* clicked = fTable->CellAt(index, column);
+        // (beside the text of a link the click only selects the row)
+        if (clicked != NULL && clicked->kind == ShojiTableControl::kLink && !fTable->_OnLink(index, column, where.x))
+            return;
         if (clicked != NULL && clicked->kind != ShojiTableControl::kLink && !fTable->_CanChange(index, column)
             && Window()->CurrentMessage() != NULL && Window()->CurrentMessage()->GetInt32("clicks", 1) == 2 && fTable->Invoke(index))
             return;
@@ -363,8 +384,7 @@ public:
         }
         // (the cursor of a link over one)
         const int32 over = transit != B_EXITED_VIEW ? IndexOf(where) : -1;
-        const ShojiTableControl::Cell* link = over >= 0 ? fTable->CellAt(over, fTable->ColumnAt(where.x, Bounds().Width() + 1)) : NULL;
-        BCursor cursor(link != NULL && link->kind == ShojiTableControl::kLink && !link->text.empty() ? B_CURSOR_ID_FOLLOW_LINK
+        BCursor cursor(over >= 0 && fTable->_OnLink(over, fTable->ColumnAt(where.x, Bounds().Width() + 1), where.x) ? B_CURSOR_ID_FOLLOW_LINK
             : B_CURSOR_ID_SYSTEM_DEFAULT);
         SetViewCursor(&cursor);
         if (tip != fTip) {
@@ -380,8 +400,11 @@ public:
             const int32 row = fPressRow;
             const int32 column = fPressColumn;
             fPressRow = -1;
-            if (IndexOf(where) == row && fTable->ColumnAt(where.x, Bounds().Width() + 1) == column && column >= 0)
-                fTable->_ClickCell(row, column);
+            if (IndexOf(where) == row && fTable->ColumnAt(where.x, Bounds().Width() + 1) == column && column >= 0) {
+                const ShojiTableControl::Cell* cell = fTable->CellAt(row, column);
+                if (cell == NULL || cell->kind != ShojiTableControl::kLink || fTable->_OnLink(row, column, where.x))
+                    fTable->_ClickCell(row, column);
+            }
             return;
         }
         BListView::MouseUp(where);
@@ -434,6 +457,22 @@ public:
                 case B_RETURN:
                     fTable->_UseCurrentCell();
                     return;
+            }
+            // (as in the other lists: Insert and + add, Delete removes; a key with Control is none of these, Control-E is the byte of Insert)
+            if ((modifiers() & (B_COMMAND_KEY | B_CONTROL_KEY)) == 0) {
+                switch (bytes[0]) {
+                    case B_INSERT:
+                    case '+':
+                        if (fTable->AddRow())
+                            return;
+                        break;
+                    case B_DELETE:
+                    case B_BACKSPACE:
+                    case '-':
+                        if (fTable->RemoveRow())
+                            return;
+                        break;
+                }
             }
         }
         BListView::KeyDown(bytes, numBytes);
@@ -512,7 +551,7 @@ private:
 /** The titles of the columns. */
 class ShojiTableHeader : public BView {
 public:
-    ShojiTableHeader(ShojiTableControl* table) : BView("table header", B_WILL_DRAW), fTable(table)
+    ShojiTableHeader(ShojiTableControl* table) : BView("table header", B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE), fTable(table)
     {
         SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
         SetExplicitMinSize(BSize(B_SIZE_UNSET, RowHeight()));
@@ -618,10 +657,13 @@ ShojiTableControl::ShojiTableControl(const char* name)
     :
     BGroupView(name, B_VERTICAL, 0),
     fFlexible(-1),
+    fShared(false),
     fColumn(0),
     fMessage(NULL),
     fSelectionMessage(NULL),
     fInvocationMessage(NULL),
+    fAddMessage(NULL),
+    fRemoveMessage(NULL),
     fEditable(true),
     fReorderable(false),
     fSpinTimer(NULL),
@@ -651,6 +693,8 @@ ShojiTableControl::~ShojiTableControl()
     delete fMessage;
     delete fSelectionMessage;
     delete fInvocationMessage;
+    delete fAddMessage;
+    delete fRemoveMessage;
 }
 
 
@@ -700,11 +744,76 @@ void ShojiTableControl::SetRows(const std::vector<Row>& rows)
     }
     if (scrolls)
         width += B_V_SCROLL_BAR_WIDTH;
-    fScroll->SetExplicitMinSize(BSize(width + 4, height));
+    // (the window can be made narrower than the columns like to be: texts are cut, a menu keeps the room for its choices)
+    float narrowest = scrolls ? B_V_SCROLL_BAR_WIDTH : 0;
+    for (float w : fLeast)
+        narrowest += w;
+    const float least = std::min(width, std::max(ceilf(narrowest), be_plain_font->StringWidth("M") * 20));
+    fScroll->SetExplicitMinSize(BSize(least + 4, height));
     fScroll->SetExplicitPreferredSize(BSize(width + 4, height));
     fScroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, height));
     InvalidateLayout();
     _UpdateSpinner();
+}
+
+
+void ShojiTableControl::SetRowCommands(BMessage* add, BMessage* remove)
+{
+    delete fAddMessage;
+    delete fRemoveMessage;
+    fAddMessage = add;
+    fRemoveMessage = remove;
+}
+
+
+bool ShojiTableControl::AddRow()
+{
+    if (fAddMessage == NULL || !fEditable || !fTarget.IsValid())
+        return false;
+    _EndEdit(true, false);
+    BMessage message(*fAddMessage);
+    return fTarget.SendMessage(&message) == B_OK;
+}
+
+
+bool ShojiTableControl::RemoveRow()
+{
+    if (fRemoveMessage == NULL || !fEditable || !fTarget.IsValid() || SelectedRow() < 0)
+        return false;
+    _EndEdit(false, false);
+    BMessage message(*fRemoveMessage);
+    return fTarget.SendMessage(&message) == B_OK;
+}
+
+
+// the menu of the table: the same entries as the menus of the other lists, greyed where they cannot be done
+void ShojiTableControl::_ShowMenu(BPoint screenWhere)
+{
+    if ((fAddMessage == NULL && fRemoveMessage == NULL) || shoji::ContextMenu::IsOpen())
+        return;
+    shoji::ContextMenu* menu = new shoji::ContextMenu("rows");
+    BMenuItem* add = new BMenuItem(B_TRANSLATE("New"), new BMessage(kMsgAddRow));
+    add->SetEnabled(fEditable && fAddMessage != NULL);
+    menu->AddItem(add);
+    BMenuItem* remove = new BMenuItem(B_TRANSLATE("Delete"), new BMessage(kMsgRemoveRow));
+    remove->SetEnabled(fEditable && fRemoveMessage != NULL && SelectedRow() >= 0);
+    menu->AddItem(remove);
+    menu->SetTargetForItems(this);
+    menu->Open(screenWhere);
+}
+
+
+bool ShojiTableControl::_OnLink(int32 row, int32 column, float x) const
+{
+    const Cell* cell = CellAt(row, column);
+    if (cell == NULL || cell->kind != kLink || cell->text.empty())
+        return false;
+    const std::vector<float> edges = ColumnEdges(fList->Bounds().Width() + 1);
+    if (column < 0 || column + 1 >= (int32)edges.size())
+        return false;
+    const std::string label = cell->action ? cell->text : LinkLabel(cell->text);
+    const float width = std::min(be_plain_font->StringWidth(label.c_str()), edges[column + 1] - edges[column] - 2 * kPadding);
+    return x >= edges[column] + kPadding - 2 && x <= edges[column] + kPadding + width + 2;
 }
 
 
@@ -1060,6 +1169,12 @@ void ShojiTableControl::_UpdateSpinner()
 void ShojiTableControl::MessageReceived(BMessage* message)
 {
     switch (message->what) {
+        case kMsgAddRow:
+            AddRow();
+            break;
+        case kMsgRemoveRow:
+            RemoveRow();
+            break;
         case kMsgSpin:
         {
             fSpinStep = (fSpinStep + 1) % 8;
@@ -1146,13 +1261,59 @@ std::vector<float> ShojiTableControl::ColumnEdges(float width) const
         needed += BaseWidth(fWidths, fUserWidths, c);
     const float extra = width - needed;
     const bool flexible = fFlexible >= 0 && (size_t)fFlexible < fUserWidths.size() ? fUserWidths[fFlexible] <= 0 : true;
+    // the columns that the table may stretch and cut: not the check boxes, and not those that the user sized
+    std::vector<float> widths(fColumns.size(), 0);
+    std::vector<bool> free(fColumns.size(), false);
+    float freeSum = 0;
+    for (size_t c = 0; c < fColumns.size(); c++) {
+        widths[c] = BaseWidth(fWidths, fUserWidths, c);
+        free[c] = !(c < fCentered.size() && fCentered[c]) && !(c < fUserWidths.size() && fUserWidths[c] > 0);
+        if (free[c])
+            freeSum += widths[c];
+    }
+    if (fShared && extra > 0 && freeSum > 0) {
+        for (size_t c = 0; c < fColumns.size(); c++) {
+            if (free[c])
+                widths[c] += floorf(extra * widths[c] / freeSum);
+        }
+    } else if (!(fShared && extra < 0) && flexible && fFlexible >= 0 && (size_t)fFlexible < widths.size()) {
+        float& w = widths[fFlexible];
+        w = std::max(w * 0.5f, w + extra);
+    }
+    // (still too wide: first all of them give what they can spare)
+    float total = 0;
+    float spare = 0;
+    for (size_t c = 0; c < fColumns.size(); c++) {
+        total += widths[c];
+        if (free[c] && c < fLeast.size())
+            spare += std::max(0.0f, widths[c] - fLeast[c]);
+    }
+    if (total > width + 1 && spare > 0) {
+        const float part = std::min(1.0f, (total - width) / spare);
+        for (size_t c = 0; c < fColumns.size(); c++) {
+            if (free[c] && c < fLeast.size())
+                widths[c] -= ceilf(std::max(0.0f, widths[c] - fLeast[c]) * part);
+        }
+    }
+    // (and if that is not enough, all of them give)
+    total = 0;
+    freeSum = 0;
+    for (size_t c = 0; c < fColumns.size(); c++) {
+        total += widths[c];
+        if (free[c])
+            freeSum += widths[c];
+    }
+    if (total > width + 1 && freeSum > 0) {
+        const float over = total - width;
+        for (size_t c = 0; c < fColumns.size(); c++) {
+            if (free[c])
+                widths[c] = std::max(std::min(widths[c], 2 * kPadding + 16), floorf(widths[c] - over * widths[c] / freeSum));
+        }
+    }
     float x = 0;
     for (size_t c = 0; c < fColumns.size(); c++) {
-        float w = BaseWidth(fWidths, fUserWidths, c);
-        if ((int32)c == fFlexible && flexible)
-            w = std::max(w * 0.5f, w + extra);
         edges[c] = x;
-        x += w;
+        x += widths[c];
     }
     edges[fColumns.size()] = x;
     return edges;
@@ -1218,6 +1379,7 @@ void ShojiTableControl::_Measure()
     be_plain_font->GetHeight(&height);
 
     fWidths.assign(fColumns.size(), 0);
+    fLeast.assign(fColumns.size(), 0);
     if (fUserWidths.size() != fColumns.size())
         fUserWidths.assign(fColumns.size(), 0);
     fCentered.assign(fColumns.size(), false);
@@ -1227,6 +1389,7 @@ void ShojiTableControl::_Measure()
         float widest = be_plain_font->StringWidth(fColumns[c].c_str()) + kPadding * 2;
         bool allText = true;
         bool allBool = !fRows.empty();
+        bool choosing = false;
         for (const Row& row : fRows) {
             if (c >= row.size())
                 continue;
@@ -1241,10 +1404,12 @@ void ShojiTableControl::_Measure()
                 case kChoice:
                 {
                     allText = false;
+                    choosing = true;
                     float choices = be_plain_font->StringWidth(cell.text.c_str());
                     for (const Choice& choice : cell.choices)
                         choices = std::max(choices, be_plain_font->StringWidth(choice.label.c_str()));
-                    widest = std::max(widest, choices + 24 + kPadding * 2);
+                    // (room around the longest choice, so that the menus are easy to read)
+                    widest = std::max(widest, choices + 24 + kPadding * 2 + em * 2);
                     break;
                 }
                 case kLink:
@@ -1267,7 +1432,9 @@ void ShojiTableControl::_Measure()
             firstAllText = (int32)c;
         fCentered[c] = allBool;
         fWidths[c] = ceilf(widest);
+        fLeast[c] = ceilf(choosing ? widest - em : allBool ? widest : widest * 0.75f);
     }
+    fShared = fFlexible < 0;
     if (fFlexible < 0)
         fFlexible = firstAllText >= 0 ? firstAllText : (int32)fColumns.size() - 1;
 }

@@ -344,7 +344,8 @@ ShojiListControl::ShojiListControl(const char* name, char separator, const char*
     fSeparator(separator),
     fEdited(false),
     fModificationMessage(NULL),
-    fFillsHeight(false)
+    fFillsHeight(false),
+    fLabelWidth(label != NULL ? divider : 0)
 {
     const float spacing = be_control_look->DefaultItemSpacing();
 
@@ -384,6 +385,15 @@ ShojiListControl::ShojiListControl(const char* name, char separator, const char*
     }
     root->AddView(scroll, column, 0);
     root->SetColumnWeight(column, 1);
+}
+
+void ShojiListControl::SetLabelWidth(float width)
+{
+    BView* label = FindView("label");
+    if (label == NULL || width <= 0)
+        return;
+    label->SetExplicitMinSize(BSize(width, B_SIZE_UNSET));
+    label->SetExplicitMaxSize(BSize(width, B_SIZE_UNSET));
 }
 
 // The list is as high as its values need, with an empty row below them to double-click (one for a language, five for authors at the most): the form does not

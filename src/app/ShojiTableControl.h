@@ -82,6 +82,14 @@ public:
     void                    SetInvocationMessage(BMessage* message);
     /** the double click of a row; false if nothing is told */
     bool                    Invoke(int32 row);
+    /**
+     * A table whose rows can be added and removed: told to the target by Insert or `+` (@p add) and by Delete, Backspace or `-` (@p remove, only with a selected row); the context
+     * menu has both as New and Delete. The table takes the messages over (NULL: that one is not offered).
+     */
+    void                    SetRowCommands(BMessage* add, BMessage* remove);
+    /** what the keys and the menu do; false if the table has no such command (or no row to remove) */
+    bool                    AddRow();
+    bool                    RemoveRow();
     /** a table that cannot be edited shows the values */
     void                    SetEditable(bool editable);
     bool                    IsEditable() const { return fEditable; }
@@ -157,19 +165,26 @@ private:
     void                    _TellSelection();
     void                    _UseCurrentCell();
     void                    _ClickCell(int32 row, int32 column);
+    /** whether @p x is on the text of the link of a cell (not somewhere in its column) */
+    bool                    _OnLink(int32 row, int32 column, float x) const;
+    void                    _ShowMenu(BPoint screenWhere);
 
     std::vector<std::string> fColumns;
     std::vector<Row>        fRows;
     std::vector<float>      fWidths;
+    std::vector<float>      fLeast;         ///< what each column can be narrowed to before all of them have to give
     BMessageRunner*         fSpinTimer;     ///< turns the spinners of the busy cells (there while a row has one)
     int32                   fSpinStep;
     std::vector<float>      fUserWidths;    ///< what the user dragged the columns to (0: not)
     std::vector<bool>       fCentered;
     int32                   fFlexible;
+    bool                    fShared;        ///< no column is edited as text: what is left over is shared by the columns
     int32                   fColumn;
     BMessage*               fMessage;
     BMessage*               fSelectionMessage;
     BMessage*               fInvocationMessage;
+    BMessage*               fAddMessage;
+    BMessage*               fRemoveMessage;
     BMessenger              fTarget;
     bool                    fEditable;
     bool                    fReorderable;
