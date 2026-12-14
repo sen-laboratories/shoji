@@ -242,13 +242,28 @@ bool ShojiDateControl::_Layout(BString* text, int** positions, int* positionCoun
     *kinds = NULL;
     *positionCount = *kindCount = 0;
     // (with no date the layout of today's: the dashes take the place of its digits)
-    const time_t time = BDateTime(fUnset ? BDate::CurrentDate(B_LOCAL_TIME) : GetDate(), BTime()).Time_t();
+    const BDate date = fUnset ? BDate::CurrentDate(B_LOCAL_TIME) : GetDate();
+    // Haiku has no time value for a day before 1970 (it becomes 01.01.1970): the day and month are formatted in a leap year, and the year is put in its place
+    const time_t time = BDateTime(BDate(2000, date.Month(), date.Day()), BTime(12, 0, 0)).Time_t();
     if (fFormat.Format(*text, *positions, *positionCount, time, B_SHORT_DATE_FORMAT) != B_OK || fFormat.GetFields(*kinds, *kindCount, B_SHORT_DATE_FORMAT) != B_OK) {
         free(*positions);
         free(*kinds);
         *positions = NULL;
         *kinds = NULL;
         return false;
+    }
+    for (int i = 0; i < *kindCount && i * 2 + 1 < *positionCount; i++) {
+        if ((*kinds)[i] != B_DATE_ELEMENT_YEAR)
+            continue;
+        const int start = (*positions)[i * 2];
+        BString before, after;
+        text->CopyCharsInto(before, 0, start);
+        text->CopyCharsInto(after, (*positions)[i * 2 + 1], text->CountChars() - (*positions)[i * 2 + 1]);
+        char year[8];
+        snprintf(year, sizeof(year), "%04d", (int)date.Year());
+        *text = before;
+        *text << year << after;     // (four digits like the stand-in: the positions stay)
+        break;
     }
     return true;
 }
