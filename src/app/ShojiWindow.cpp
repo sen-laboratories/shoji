@@ -44,6 +44,7 @@
 #include <sen/SenAttributes.h>
 #include <sen/SenList.h>
 #include <sen/SenNote.h>
+#include <sen/SenNoteTemplates.h>
 #include <sen/SenOntoJournal.h>
 #include <sen/Sensei.h>
 #include <sen/SenOntoPapers.h>
@@ -961,7 +962,13 @@ void ShojiWindow::SyncFrontMatter(const char* attribute, const BString& value)
 void ShojiWindow::AskToApplyTemplate()
 {
     BString text(B_TRANSLATE("Apply the template for this kind to the note?\n\nWhat you have written is kept."));
-    BAlert* alert = new BAlert(B_TRANSLATE("Template"), text.String(), B_TRANSLATE("Keep the text as it is"), B_TRANSLATE("Apply template"), NULL,
+    // (with several templates of the kind the plugin asks which one, so the button says that there is more to come)
+    const BString kind(fValues.GetString(sen::onto::journal::attr::kEntryKind, "log"));
+    int32 ofKind = 0;
+    for (const sen::note::Template& each : sen::note::LoadTemplates())
+        ofKind += each.use && each.kind == kind.String() ? 1 : 0;
+    BAlert* alert = new BAlert(B_TRANSLATE("Template"), text.String(), B_TRANSLATE("Keep the text as it is"),
+        ofKind > 1 ? B_TRANSLATE("Apply template" B_UTF8_ELLIPSIS) : B_TRANSLATE("Apply template"), NULL,
         B_WIDTH_AS_USUAL, B_IDEA_ALERT);
     alert->SetShortcut(0, B_ESCAPE);
     alert->Go(new BInvoker(new BMessage(kMsgApplyTemplate), this));
@@ -979,6 +986,9 @@ void ShojiWindow::AskNoteHelper(uint32 what)
     request.AddString("name", fRef.name);
     request.AddString("fromDate", fFromDate);
     request.AddString("fromKind", fFromKind);
+    BString usedTemplate;
+    BNode(&fRef).ReadAttrString(sen::onto::journal::attr::kTemplateUsed, &usedTemplate);
+    request.AddString("fromTemplate", usedTemplate);
     request.AddMessenger("reply_to", BMessenger(this));
     status_t result = be_roster->Launch(fNoteHelper.String(), &request);
     if (result != B_OK && result != B_ALREADY_RUNNING)
@@ -987,16 +997,31 @@ void ShojiWindow::AskNoteHelper(uint32 what)
 
 void ShojiWindow::NoteAnswered(const BMessage& answer)
 {
+    const uint32 request = (uint32) answer.GetInt32("request", 0);
+    // (no template was chosen: the text stays, and what follows the kind follows it)
+    if (request == sensei::cmd::kNoteTemplate && answer.GetInt32("result", B_ERROR) == B_CANCELED) {
+        AskNoteHelper(sensei::cmd::kNoteMoved);
+        return;
+    }
     if (fNoteText == NULL || answer.GetInt32("result", B_ERROR) != B_OK)
         return;
-    const uint32 request = (uint32) answer.GetInt32("request", 0);
-    const char* title;
-    if (answer.FindString("title", &title) == B_OK) {
-        const ShojiAttribute* attr = FindAttribute("dc:title");
-        if (attr != NULL && attr->editable) {
-            shoji::SetControlValue(FindControl("dc:title"), title);
-            Commit("dc:title");
+    static const struct {
+        const char* field;
+        const char* attribute;
+    } kAnswered[] = {{"title", "dc:title"}, {"tags", "dc:subject"}};
+    for (const auto& answered : kAnswered) {
+        const char* value;
+        const ShojiAttribute* attr = FindAttribute(answered.attribute);
+        if (answer.FindString(answered.field, &value) == B_OK && attr != NULL && attr->editable) {
+            shoji::SetControlValue(FindControl(answered.attribute), value);
+            Commit(answered.attribute);
         }
+    }
+    const char* applied;
+    if (answer.FindString("template", &applied) == B_OK && applied[0] != '\0') {
+        BNode node(&fRef);
+        const BString used(applied);
+        node.WriteAttrString(sen::onto::journal::attr::kTemplateUsed, &used);
     }
     const char* text;
     if (answer.FindString("text", &text) == B_OK) {

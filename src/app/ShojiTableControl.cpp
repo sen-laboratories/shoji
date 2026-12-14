@@ -232,7 +232,7 @@ public:
                 {
                     if (cell.text.empty())
                         break;
-                    BString label(LinkLabel(cell.text).c_str());
+                    BString label(cell.action ? cell.text.c_str() : LinkLabel(cell.text).c_str());
                     owner->TruncateString(&label, B_TRUNCATE_END, area.Width() - 2 * kPadding);
                     owner->SetHighColor(IsSelected() ? text : ui_color(B_LINK_TEXT_COLOR));
                     owner->SetLowColor(background);
@@ -689,8 +689,19 @@ void ShojiTableControl::SetRows(const std::vector<Row>& rows)
     for (float w : fWidths)
         width += w;
     const float height = shown * RowHeight() + 4;
-    fScroll->SetExplicitMinSize(BSize(width + B_V_SCROLL_BAR_WIDTH + 4, height));
-    fScroll->SetExplicitPreferredSize(BSize(width + B_V_SCROLL_BAR_WIDTH + 4, height));
+    // (a scroll bar only while there is something to scroll: a scroll view keeps the room of its bar, so it is made again)
+    const bool scrolls = (int32)fRows.size() > kVisibleRows;
+    if (scrolls != (fScroll->ScrollBar(B_VERTICAL) != NULL)) {
+        fScroll->SetTarget(NULL);
+        GroupLayout()->RemoveView(fScroll);
+        delete fScroll;
+        fScroll = new BScrollView("table scroll", fList, 0, false, scrolls, B_FANCY_BORDER);
+        GroupLayout()->AddView(fScroll);
+    }
+    if (scrolls)
+        width += B_V_SCROLL_BAR_WIDTH;
+    fScroll->SetExplicitMinSize(BSize(width + 4, height));
+    fScroll->SetExplicitPreferredSize(BSize(width + 4, height));
     fScroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, height));
     InvalidateLayout();
     _UpdateSpinner();
@@ -942,7 +953,14 @@ void ShojiTableControl::_ClickCell(int32 row, int32 column)
     fList->InvalidateItem(row);
     const Cell* cell = CellAt(row, column);
     if (cell != NULL && cell->kind == kLink) {
-        if (IsWebAddress(cell->text)) {
+        if (cell->action) {
+            if (fEditable && fTarget.IsValid()) {
+                BMessage message(fMessage != NULL ? *fMessage : BMessage(kChanged));
+                message.AddString("path", cell->path.c_str());
+                message.AddBool("action", true);
+                fTarget.SendMessage(&message);
+            }
+        } else if (IsWebAddress(cell->text)) {
             BUrl url(cell->text.c_str(), true);
             url.OpenWithPreferredApplication();
         }
@@ -1232,7 +1250,7 @@ void ShojiTableControl::_Measure()
                 case kLink:
                     // (a link shows the host, not the whole address)
                     allText = false;
-                    widest = std::max(widest, std::min(be_plain_font->StringWidth(LinkLabel(cell.text).c_str()), em * 30) + kPadding * 2 + 2);
+                    widest = std::max(widest, std::min(be_plain_font->StringWidth((cell.action ? cell.text : LinkLabel(cell.text)).c_str()), em * 30) + kPadding * 2 + 2);
                     break;
                 default:
                     widest = std::max(widest, std::min(be_plain_font->StringWidth(cell.text.c_str()), em * 30) + kPadding * 2 + 2

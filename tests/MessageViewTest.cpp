@@ -7,7 +7,9 @@
 // target is told, the refusal of a value that does not fit, lists, nested messages, Revert and Defaults. Build and run on Haiku, in a session with a desktop:
 //   g++ -std=c++20 -Isrc/app -Isrc/message -I/boot/home/config/non-packaged/develop/headers -isystem /boot/system/develop/headers/private/shared
 //       -isystem /boot/system/develop/headers/private/interface tests/MessageViewTest.cpp src/message/ShojiMessageView.cpp src/app/ShojiListControl.cpp
-//       src/app/ShojiTableControl.cpp src/app/ShojiDateControl.cpp -o /tmp/message-view-test -lbe -lshared && /tmp/message-view-test [screenshot [node] | write file | date file]  (one command)
+//       src/app/ShojiTableControl.cpp src/app/ShojiDateControl.cpp
+//       src/app/ShojiFormScroller.cpp src/app/ShojiStateIcon.cpp src/templates/FormColumns.cpp -Isrc/templates -o /tmp/message-view-test -lbe -lshared
+//       -ltranslation -llocalestub && /tmp/message-view-test [screenshot [node] | write file | date file]  (one command)
 // With an argument, a window with the form stays for 25 seconds, for a screenshot (the second argument is the node of the tree to show, e.g. `nested.items_01`).
 
 #include "ShojiMessageView.h"
@@ -1362,6 +1364,16 @@ TestLongPage(TestWindow* w)
     scroller->ScrollBar(B_VERTICAL)->GetRange(&low, &high);
     CHECK(high > 0);
     CHECK(w->Frame().Height() < BScreen(w).Frame().Height());
+
+    // (a page that fits has no scroll bar in sight)
+    BMessage fits;
+    fits.AddBool("option", false);
+    w->view->SetData(fits, NULL, NULL);
+    w->Settle();
+    w->Settle();
+    scroller = w->view->FindView("sen:scroller");
+    BView* column = scroller != NULL && scroller->ScrollBar(B_VERTICAL) != NULL ? scroller->ScrollBar(B_VERTICAL)->Parent() : NULL;
+    CHECK(column != NULL && column->IsHidden(column));
 }
 
 

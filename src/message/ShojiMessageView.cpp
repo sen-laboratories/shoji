@@ -10,6 +10,7 @@
 #include <Box.h>
 #include <Button.h>
 #include <ControlLook.h>
+#include <Mime.h>
 #include <CheckBox.h>
 #include <GridLayout.h>
 #include <DecimalSpinner.h>
@@ -54,6 +55,7 @@
 #include <sen/SenSettingsForm.h>
 
 #include "../app/ShojiDateControl.h"
+#include "../app/ShojiFormScroller.h"
 #include "../app/ShojiListControl.h"
 #include "../app/ShojiStateIcon.h"
 #include "../app/ShojiTableControl.h"
@@ -267,17 +269,18 @@ bool IsTableKind(const BMessage& attributes, std::string* kind = NULL)
 
 /**
  * The page of the form, scrolled when it is taller than a good part of the screen: a page that fits makes the window as large as it needs (as without this view), a longer one gets
- * a scroll bar instead of a window that reaches below the screen. It is the target of a BScrollView.
+ * a scroll bar instead of a window that reaches below the screen. While there is nothing to scroll there is no scroll bar (see ShojiFormScroller).
  */
-class PageScroller : public BView {
+class PageScroller : public ShojiFormScroller {
 public:
     PageScroller(BView* page)
         :
-        BView("sen:scroller", B_FRAME_EVENTS | B_SUPPORTS_LAYOUT),
+        ShojiFormScroller(page),
         fPage(page)
     {
-        SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
-        AddChild(page);
+        SetName("sen:scroller");
+        // (a page that grows while the window keeps its size is told through DoLayout)
+        SetFlags(Flags() | B_SUPPORTS_LAYOUT);
     }
 
     virtual BSize MinSize()
@@ -297,24 +300,7 @@ public:
 
     virtual BSize MaxSize() { return BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED); }
 
-    virtual void DoLayout()
-    {
-        const float visible = Bounds().Height();
-        const float height = std::max(visible, fPage->MinSize().height);
-        fPage->MoveTo(0, 0);
-        fPage->ResizeTo(Bounds().Width(), height);
-        if (BScrollBar* bar = ScrollBar(B_VERTICAL)) {
-            bar->SetRange(0, height - visible);
-            bar->SetProportion((visible + 1) / (height + 1));
-            bar->SetSteps(be_plain_font->Size() * 2, visible);
-        }
-    }
-
-    virtual void FrameResized(float width, float height)
-    {
-        BView::FrameResized(width, height);
-        DoLayout();
-    }
+    virtual void DoLayout() { Update(); }
 
 private:
     BView*  fPage;
@@ -385,6 +371,18 @@ void Connect(BView* parent, BHandler* target)
 }
 
 }   // namespace
+
+
+// the icon of a type before the label of a button whose schema names one (`icon`)
+static void SetIconOfType(BButton* button, const BMessage& attributes)
+{
+    const char* type = NULL;
+    if (attributes.FindString(form::kAttrIcon, &type) != B_OK)
+        return;
+    BBitmap icon(BRect(BPoint(0, 0), be_control_look->ComposeIconSize(B_MINI_ICON)), B_RGBA32);
+    if (BMimeType(type).GetIcon(&icon, (icon_size)(icon.Bounds().IntegerWidth() + 1)) == B_OK)
+        button->SetIcon(&icon);
+}
 
 
 /** A text over several lines (`kind = note`), broken at the words to a width that reads well; with room for `rows` lines at least, so that a text that changes does not move the form. */
@@ -485,7 +483,11 @@ ShojiMessageView::ShojiMessageView(const char* name)
 
     fSplit = new BSplitView(B_HORIZONTAL, 0);
     fSplit->AddChild(fTreeScroll, 0.25f);
-    fSplit->AddChild(new BScrollView("sen:page scroll", new PageScroller(fPaneHolder), 0, false, true, B_NO_BORDER), 0.75f);
+    PageScroller* scroller = new PageScroller(fPaneHolder);
+    BGroupView* page = new BGroupView("sen:page scroll", B_HORIZONTAL, 0);
+    page->GroupLayout()->AddView(scroller);
+    page->GroupLayout()->AddView(scroller->BarColumn());
+    fSplit->AddChild(page, 0.75f);
     GroupLayout()->AddView(fSplit);
 
     fPane = new BGridView("sen:empty");
@@ -896,6 +898,14 @@ void ShojiMessageView::MessageReceived(BMessage* message)
             int32 from, to;
             if (message->FindInt32("reorder_from", &from) == B_OK && message->FindInt32("reorder_to", &to) == B_OK) {
                 _ReorderRows(message->GetString("table", ""), from, to);
+            } else if (message->GetBool("action", false) && message->FindString("path", &path) == B_OK) {
+                // (a link of a cell that asks the owner: like a button of that cell)
+                if (fTarget.IsValid()) {
+                    BMessage action(form::kAction);
+                    action.AddString(form::kFieldPath, path);
+                    action.AddInt32(form::kFieldProtocol, form::kProtocol);
+                    fTarget.SendMessage(&action);
+                }
             } else if (message->FindString("path", &path) == B_OK && message->FindString("value", &value) == B_OK) {
                 _ControlChanged(path, value);
             }
@@ -1216,7 +1226,7 @@ void ShojiMessageView::_FillPane(BGridView* pane, const std::string& node)
         std::vector<BGridLayout*> groups;
         for (const Shown& item : shown) {
             const std::string name = _SchemaOf(ChildPath(key, item.field.name)).GetString(form::kAttrGroup, "");
-            if (!name.empty() && !item.table) {
+            if (!name.empty()) {
                 if (group == NULL || name != groupName) {
                     group = new BGridView("sen:group", B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING);
                     group->GridLayout()->SetInsets(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING, B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING);
@@ -1229,7 +1239,10 @@ void ShojiMessageView::_FillPane(BGridView* pane, const std::string& node)
                     groupName = name;
                     groupRow = 0;
                 }
-                _AddField(group, &groupRow, node, key, item.field, message);
+                if (item.table)
+                    _AddTable(group, &groupRow, node, key, item.field.name, item.kind);
+                else
+                    _AddField(group, &groupRow, node, key, item.field, message);
                 continue;
             }
             group = NULL;
@@ -1397,7 +1410,7 @@ void ShojiMessageView::_AddField(BGridView* pane, int32* row, const std::string&
 
     // a text over several lines that only shows: in the column of the controls, or without a label over the whole width
     if (kind == form::kKindNote) {
-        ShojiNoteView* note = new ShojiNoteView(path.c_str(), attributes.HasString(form::kAttrBindToUpdateMsg) ? 5 : 1);
+        ShojiNoteView* note = new ShojiNoteView(path.c_str(), attributes.HasString(form::kAttrBindToUpdateMsg) ? 3 : 1);
         note->SetText(text);
         const bool spans = *attributes.GetString(form::kAttrLabel, "") == '\0';
         layout->AddView(note, spans ? 0 : 1, *row, spans ? 2 : 1, 1);
@@ -1414,6 +1427,7 @@ void ShojiMessageView::_AddField(BGridView* pane, int32* row, const std::string&
             pressed->AddString("shows", ChildPath(node, resultField).c_str());
         BButton* button = new BButton(path.c_str(), label.c_str(), pressed);
         button->SetEnabled(fEditable);
+        SetIconOfType(button, attributes);
         if (help != NULL)
             button->SetToolTip(help);
         // the text that the button shows (what came of it) stands in the same line, in the column of the controls (under the menu above it, with room for the text); the button is
@@ -1808,6 +1822,7 @@ std::vector<BButton*> ShojiMessageView::_BesideButtons(const std::string& node, 
         const char* help = NULL;
         if (attributes.FindString(form::kAttrHelp, &help) == B_OK)
             button->SetToolTip(help);
+        SetIconOfType(button, attributes);
         buttons.push_back(button);
     }
     return buttons;
@@ -1939,7 +1954,8 @@ void ShojiMessageView::_FillTable(ShojiTableControl* control, const Table& table
         if (strcmp(attributes.GetString(form::kAttrKind, ""), form::kKindLink) == 0) {
             cell.kind = ShojiTableControl::kLink;
             cell.editable = false;
-            cell.detail = text;
+            cell.action = attributes.GetBool(form::kAttrAction, false);
+            cell.detail = cell.action ? std::string(attributes.GetString(form::kAttrHelp, "")) : text;
         } else if (have == B_BOOL_TYPE) {
             cell.kind = ShojiTableControl::kBool;
         } else if (attributes.GetInfo(form::kAttrChoices, &choicesType, &choiceCount) == B_OK && choicesType == B_STRING_TYPE && choiceCount > 0) {
