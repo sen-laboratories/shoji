@@ -20,6 +20,7 @@ internal=$(field internal)
 case "$(field variety)" in
 	0) suffix=develop; [ "${internal:-0}" -gt 0 ] && suffix=develop.$internal; VERSION="$VERSION~${SEN_VERSION_SUFFIX:-$suffix}" ;;
 	2) VERSION="$VERSION~beta${internal:-1}" ;;
+	3) VERSION="$VERSION~rc${internal:-1}" ;;
 esac
 VERSION="$VERSION-${REVISION:-1}"
 ARCH=$(getarch)
