@@ -621,7 +621,7 @@ void PlaceMapView::_StopAnimation()
 /** a card in the middle of the map: a spinner and "Loading map..." (or, when no server answers and nothing is on its way, "Map not available") */
 void PlaceMapView::_DrawLoading(BRect bounds, bool active)
 {
-    const char* text = active ? "Loading map..." : "Map not available";
+    const char* text = active ? "Loading map…" : "Map not available";
     BFont font;
     GetFont(&font);
     font_height height;

@@ -262,8 +262,8 @@ void ShojiApp::RefsReceived(BMessage *message)
     }
 
     if (opened == 0) {
-        BAlert* alert = new BAlert("Error launching Shoji",
-            B_TRANSLATE("Failed to resolve input file."),
+        BAlert* alert = new BAlert("Couldn't launch Shoji",
+            B_TRANSLATE("Couldn't find the input file."),
             B_TRANSLATE("Oh no."));
         alert->SetFlags(alert->Flags() | B_WARNING_ALERT | B_CLOSE_ON_ESCAPE);
         alert->Go();

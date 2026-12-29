@@ -238,7 +238,7 @@ const char* TypeName(type_code type)
         case B_SIZE_TYPE:           return "size";
         case B_TIME_TYPE:           return "time";
     }
-    return "data of another type";
+    return "other data type";
 }
 
 
@@ -818,7 +818,7 @@ void ShojiMessageView::MessageReceived(BMessage* message)
                     if (BTextToolTip* tip = dynamic_cast<BTextToolTip*>(line->ToolTip()))
                         waiting.tip = tip->Text();
                     fWaitingButtons.push_back(waiting);
-                    line->SetText("Waiting for reply...");
+                    line->SetText("Waiting for reply…");
                     line->SetToolTip((const char*)NULL);
                     // (the button waits, too: the form is made again from the answer, which enables it)
                     if (BControl* button = dynamic_cast<BControl*>(ControlFor(path)))
@@ -1409,7 +1409,7 @@ void ShojiMessageView::_FillPane(BGridView* pane, const std::string& node)
     }
 
     if (row == 0) {
-        BStringView* note = new BStringView("sen:note", B_TRANSLATE("There is nothing to set here."));
+        BStringView* note = new BStringView("sen:note", B_TRANSLATE("Nothing to configure here."));
         note->SetHighUIColor(B_PANEL_TEXT_COLOR, B_DARKEN_1_TINT);
         layout->AddView(note, 0, row++, 2, 1);
     }
@@ -1497,7 +1497,7 @@ void ShojiMessageView::_AddField(BGridView* pane, int32* row, const std::string&
     if (!detail::IsText(field.type)) {
         std::string note = "(";
         note += TypeName(field.type);
-        note += ", not editable here)";
+        note += ", read-only here)";
         readOnly(note);
         return;
     }
@@ -1515,7 +1515,7 @@ void ShojiMessageView::_AddField(BGridView* pane, int32* row, const std::string&
                 texts.push_back(text);
         }
         if (!addressable) {
-            readOnly("(values with names that clash, not editable here)");
+            readOnly("(conflicting names — read-only here)");
             return;
         }
 
@@ -1541,7 +1541,7 @@ void ShojiMessageView::_AddField(BGridView* pane, int32* row, const std::string&
     const std::string segment = SegmentFor(field.name, 0, 1, info);
     std::string text;
     if (segment.empty() || GetText(message, EscapeSegment(segment), &text) != B_OK) {
-        readOnly("(not editable here)");
+        readOnly("(read-only here)");
         return;
     }
     const std::string path = ChildPath(node, segment);
@@ -2239,7 +2239,7 @@ void ShojiMessageView::_FillTable(ShojiTableControl* control, const Table& table
         const std::string segment = SegmentFor(field, 0, 1, detail::InfoOf(owner));
         std::string text;
         if (segment.empty() || GetText(owner, EscapeSegment(segment), &text) != B_OK) {
-            cell.text = "(not editable here)";
+            cell.text = "(read-only here)";
             return cell;
         }
         cell.path = ChildPath(ownerPath, segment);
@@ -2752,7 +2752,7 @@ void ShojiMessageView::_Refuse(const std::string& path, const std::string& text,
     refused.AddString(form::kFieldPath, path.c_str());
     refused.AddString(form::kFieldValue, text.c_str());
     refused.AddInt32(form::kFieldStatus, status);
-    refused.AddString(form::kFieldDetail, status == B_BAD_VALUE ? "The value does not fit." : strerror(status));
+    refused.AddString(form::kFieldDetail, status == B_BAD_VALUE ? "Invalid value." : strerror(status));
     refused.AddInt32(form::kFieldProtocol, form::kProtocol);
     if (fTarget.IsValid())
         fTarget.SendMessage(&refused);
@@ -2897,7 +2897,7 @@ void ShojiMessageView::_HandleSetData(BMessage* message)
         if (target.IsValid()) {
             BMessage refused(form::kRefused);
             refused.AddInt32(form::kFieldStatus, result);
-            refused.AddString(form::kFieldDetail, result == B_NOT_SUPPORTED ? "The form does not know this protocol." : "The data has no settings.");
+            refused.AddString(form::kFieldDetail, result == B_NOT_SUPPORTED ? "This form doesn't support that protocol." : "This data has no settings.");
             refused.AddInt32(form::kFieldProtocol, form::kProtocol);
             target.SendMessage(&refused);
         }

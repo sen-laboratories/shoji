@@ -17,7 +17,7 @@ resource app_version {
 	internal = 1,
 
 	short_info = "Shoji Entity Editor",
-	long_info  = "a flexible template based entity viewer and editor"
+	long_info  = "A flexible, template-based viewer and editor for semantic entities."
 };
 
 

@@ -35,7 +35,7 @@ PlaceView::PlaceView(bool withType) : BGroupView(withType ? "Place View" : "Loca
     form->AddField("schema:latitude", B_TRANSLATE("Latitude"));
     form->AddField("schema:longitude", B_TRANSLATE("Longitude"));
     form->AddField("schema:elevation", B_TRANSLATE("Elevation"));
-    form->AddField("schema:url", B_TRANSLATE("Web site"));
+    form->AddField("schema:url", B_TRANSLATE("Website"));
     // the names in other languages, and where else the place is known (OpenStreetMap, Wikidata, Wikipedia): lists, shown as such when the file is
     form->AddField("schema:alternateName", B_TRANSLATE("Other names"));
     form->AddField("schema:sameAs", B_TRANSLATE("Same as"));

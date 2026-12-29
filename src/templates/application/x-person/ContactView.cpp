@@ -16,7 +16,7 @@ ContactView::ContactView() : FormView("Contact View") {
     // todo: add picture to the left (the thumbnail or the icon of the file is on the stripe of the window)
     AddField("META:name", B_TRANSLATE("Name"));
     AddField("META:company", B_TRANSLATE("Company"));
-    AddField("META:email", B_TRANSLATE("E-Mail"));
+    AddField("META:email", B_TRANSLATE("Email"));
     AddField("META:mphone", B_TRANSLATE("Mobile"));
     AddField("META:address", B_TRANSLATE("Address"));
     AddField("META:zip", B_TRANSLATE("ZIP code"));

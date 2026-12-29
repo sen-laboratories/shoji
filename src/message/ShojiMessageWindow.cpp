@@ -153,10 +153,10 @@ void ShojiMessageWindow::MessageReceived(BMessage* message)
         case form::kRefused:
         {
             // not blocking: the field has gone back to its value
-            BString text(B_TRANSLATE("The value is not valid for '%field%': %detail%\nThe previous value has been restored."));
+            BString text(B_TRANSLATE("Invalid value for '%field%': %detail%\nThe previous value has been restored."));
             text.ReplaceAll("%field%", message->GetString(form::kFieldPath, ""));
             text.ReplaceAll("%detail%", message->GetString(form::kFieldDetail, ""));
-            BAlert* alert = new BAlert("Value refused", text.String(), B_TRANSLATE("Oh no."));
+            BAlert* alert = new BAlert("Invalid value", text.String(), B_TRANSLATE("Oh no."));
             alert->SetFlags(alert->Flags() | B_WARNING_ALERT | B_CLOSE_ON_ESCAPE);
             alert->Go(NULL);
             break;
@@ -222,7 +222,7 @@ status_t ShojiMessageWindow::_Save()
         return result;
     const ssize_t written = file.Write(buffer.Buffer(), buffer.BufferLength());
     if (written != (ssize_t)buffer.BufferLength()) {
-        BAlert* alert = new BAlert("Error storing", B_TRANSLATE("The file could not be written."), B_TRANSLATE("Oh no."));
+        BAlert* alert = new BAlert("Couldn't save", B_TRANSLATE("Couldn't write the file."), B_TRANSLATE("Oh no."));
         alert->SetFlags(alert->Flags() | B_WARNING_ALERT | B_CLOSE_ON_ESCAPE);
         alert->Go(NULL);
         return written < 0 ? (status_t)written : B_IO_ERROR;

@@ -40,11 +40,11 @@ ShojiSettingsWindow::ShojiSettingsWindow()
 
     fNothing = new BRadioButton("nothing", B_TRANSLATE("No file types"), new BMessage(kMsgChoice));
     fUnassociated = new BRadioButton("unassociated", B_TRANSLATE("All unassociated file types"), new BMessage(kMsgChoice));
-    fTemplated = new BRadioButton("templated", B_TRANSLATE("All file types with a template, too"), new BMessage(kMsgChoice));
+    fTemplated = new BRadioButton("templated", B_TRANSLATE("All file types with a Shoji template"), new BMessage(kMsgChoice));
 
-    BStringView* nothingNote = new BStringView("nothingnote", B_TRANSLATE("Shoji opens what it is asked to open (the SEN menus, Open With)."));
-    BStringView* unassociatedNote = new BStringView("unassociatednote", B_TRANSLATE("A type that has no template gets a form made from its attributes."));
-    BStringView* templatedNote = new BStringView("templatednote", B_TRANSLATE("Replaces the application of those types, e.g. People for the contacts."));
+    BStringView* nothingNote = new BStringView("nothingnote", B_TRANSLATE("Shoji only opens files when asked explicitly (via SEN menus or Open With)."));
+    BStringView* unassociatedNote = new BStringView("unassociatednote", B_TRANSLATE("File types without a template get an auto-generated form from their attributes."));
+    BStringView* templatedNote = new BStringView("templatednote", B_TRANSLATE("Replaces existing defaults for those types (for example, People for contacts)."));
     for (BStringView* note : {nothingNote, unassociatedNote, templatedNote}) {
         note->SetFont(be_plain_font);
         note->SetHighUIColor(B_PANEL_TEXT_COLOR, B_LIGHTEN_1_TINT);
@@ -106,11 +106,11 @@ void ShojiSettingsWindow::UpdateStatus()
     BString text;
     const int32 count = fSettings.CountAssociated();
     if (count == 0)
-        text = B_TRANSLATE("Shoji is not the default application of any file type.");
+        text = B_TRANSLATE("Shoji isn't the default application for any file type.");
     else if (count == 1)
-        text = B_TRANSLATE("Shoji is the default application of 1 file type.");
+        text = B_TRANSLATE("Shoji is the default application for 1 file type.");
     else {
-        text = B_TRANSLATE("Shoji is the default application of %count% file types.");
+        text = B_TRANSLATE("Shoji is the default application for %count% file types.");
         BString number;
         number << count;
         text.ReplaceAll("%count%", number.String());

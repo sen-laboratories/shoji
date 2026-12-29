@@ -1,16 +1,15 @@
 name			shoji
 version			@VERSION@
 architecture	@ARCH@
-summary			"A template based viewer and editor for the attributes of files"
-description		"Shoji shows and edits the attributes of a file as an entity: a book, a person,
-a paper. The attributes that the MIME type of the file declares viewable are shown,
-those that it declares editable can be changed, and a change is written to the
-attributes of the file as soon as the field is left (Revert goes back to the
-state when the window was opened; changes made by other programs show up at once).
-A view template for a MIME type (an archived view, a book and a contact are
-included) arranges the fields; without one the fields are generated from the
-types of the attributes. The thumbnail of the file (Media:Thumbnail), else its
-icon, is shown beside them."
+summary			"Template-based viewer and editor for file attributes and entities"
+description		"Shoji displays and edits a file's attributes as a structured entity — such as
+a book, person, or scientific paper. Viewable attributes from the file's MIME
+type are displayed alongside its thumbnail or icon, and edits save
+automatically when you leave a field (with Revert to undo and live updates
+from external changes).
+
+Templates arrange fields cleanly for supported types; any other type gets an
+automatic form generated from its attributes."
 packager		"Gregor B. Rosenauer <semantic.extensions@gmail.com>"
 vendor			"SEN Labs e.U."
 copyrights		{

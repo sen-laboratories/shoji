@@ -22,7 +22,7 @@ static const char* const kNotesPlugin = "application/x-vnd.sen-plugin.sen-labs.n
 JournalView::JournalView() : FormView("Journal View") {
     AddField("dc:title", B_TRANSLATE("Title"));
     AddField("dc:date", B_TRANSLATE("Date"));
-    AddField("dc:subject", B_TRANSLATE("Tags"))->SetToolTip(B_TRANSLATE("Each tag is a label of the entry."));
+    AddField("dc:subject", B_TRANSLATE("Tags"))->SetToolTip(B_TRANSLATE("Each tag becomes a label for this entry."));
     // (last: its row is moved to the end of that of the date)
     AddField("SEN:entryKind", B_TRANSLATE("Kind"));
     AddOption(SHOJI_FIELD_PICK_DAY, "dc:date");

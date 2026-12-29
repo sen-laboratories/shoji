@@ -191,7 +191,7 @@ MakeRow(const BMessage& root, const Leaf& leaf)
     row.isColor = leaf.type == B_RGB_32_BIT_TYPE || leaf.type == B_RGB_COLOR_TYPE;
 
     if (!leaf.addressable) {
-        row.value = "(its name cannot be used as a path)";
+        row.value = "(name can't be used as a path)";
         return row;
     }
     if (row.textual && GetText(root, leaf.path, &row.text) == B_OK) {
@@ -886,14 +886,14 @@ status_t ShojiMessageInspector::SetValue(const std::string& path, const std::str
         result = SetText(&changed, path, text);
     if (result != B_OK) {
         BString note("Refused: ");
-        note << path.c_str() << " (" << (result == B_BAD_VALUE ? "the value does not fit its type" : strerror(result)) << ")";
+        note << path.c_str() << " (" << (result == B_BAD_VALUE ? "value doesn't match the expected type" : strerror(result)) << ")";
         fStatus->SetText(note.String());
         if (fTarget.IsValid()) {
             BMessage refused(form::kRefused);
             refused.AddString(form::kFieldPath, path.c_str());
             refused.AddString(form::kFieldValue, text.c_str());
             refused.AddInt32(form::kFieldStatus, result);
-            refused.AddString(form::kFieldDetail, result == B_BAD_VALUE ? "The value does not fit." : strerror(result));
+            refused.AddString(form::kFieldDetail, result == B_BAD_VALUE ? "Invalid value." : strerror(result));
             refused.AddInt32(form::kFieldProtocol, form::kProtocol);
             fTarget.SendMessage(&refused);
         }

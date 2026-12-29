@@ -164,7 +164,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
         result = mimeType.InitCheck();
     }
     if (result != B_OK) {
-                ShowUserError("MIME type lookup error", "Could not identify MIME type of file.", result);
+                ShowUserError("MIME type error", "Couldn't determine the file's MIME type.", result);
         PostMessage(B_QUIT_REQUESTED);
         return;
     }
@@ -172,7 +172,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     BMessage mimeAttrInfo;
     result = mimeType.GetAttrInfo(&mimeAttrInfo);
     if (result != B_OK) {
-                ShowUserError("MIME attrInfo lookup error", "Could not identify MIME type attributeInfo for filetype.", result);
+                ShowUserError("Attribute info error", "Couldn't load attribute definitions for this file type.", result);
         PostMessage(B_QUIT_REQUESTED);
         return;
     }
@@ -188,7 +188,7 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
 
     result = LoadAttributes(&mimeAttrInfo, &superTypeAttrInfo);
     if (result != B_OK) {
-                ShowUserError("Error opening view", "Could not map data for display.", result);
+                ShowUserError("Couldn't open view", "Couldn't prepare this file's data for display.", result);
         PostMessage(B_QUIT_REQUESTED);
         return;
     }
@@ -585,7 +585,7 @@ void ShojiWindow::MessageReceived(BMessage* message)
             labels.doesNotRepeat = B_TRANSLATE("Doesn't repeat");
             labels.ok = B_TRANSLATE("OK");
             labels.cancel = B_TRANSLATE("Cancel");
-            labels.more = B_TRANSLATE("This repeat says more than can be set here; OK replaces it.");
+            labels.more = B_TRANSLATE("This recurrence uses options that can't be edited here. Clicking OK will replace it.");
             new sen::RepeatPickerWindow(where, fRef, BMessenger(this), &done, labels);
             break;
         }
@@ -853,7 +853,7 @@ void ShojiWindow::AddNoteText(BGroupView* panel)
     fNoteScroll = scroll;
     const status_t status = fNoteText->Load();
     if (status != B_OK)
-        ShowUserError("Note", "The text of the note could not be read.", status);
+        ShowUserError("Note", "Couldn't read the note.", status);
     RefreshProperties();
     ShowFrontMatter();
     if (!fWritable) {
@@ -924,7 +924,7 @@ status_t ShojiWindow::SaveNoteText()
     if (status == B_BUSY)
         AskAboutNoteText();
     else if (status != B_OK)
-        ShowUserError("Note", "The text of the note could not be stored.", status);
+        ShowUserError("Note", "Couldn't save the note.", status);
     UpdateTitle();
     UpdateRevertButton();
     return status;
@@ -936,8 +936,8 @@ void ShojiWindow::AskAboutNoteText()
     if (fAskingText)
         return;
     fAskingText = true;
-    BAlert* alert = new BAlert("Note changed", B_TRANSLATE("The text of the note was changed outside of Shoji while you were editing it."),
-        B_TRANSLATE("Keep my text"), B_TRANSLATE("Use the new text"), NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+    BAlert* alert = new BAlert("Note modified externally", B_TRANSLATE("This note was modified outside of Shoji while you were editing it."),
+        B_TRANSLATE("Keep my version"), B_TRANSLATE("Load new version"), NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
     alert->SetShortcut(0, B_ESCAPE);
     // (no default: it may come up in the middle of typing, and Enter must not answer it)
     alert->SetDefaultButton(NULL);
@@ -1037,13 +1037,13 @@ void ShojiWindow::SyncFrontMatter(const char* attribute, const BString& value)
 // does not block the window: the answer comes back as a message
 void ShojiWindow::AskToApplyTemplate()
 {
-    BString text(B_TRANSLATE("Apply the template for this kind to the note?\n\nWhat you have written is kept."));
+    BString text(B_TRANSLATE("Apply the template for this kind of note?\n\nEverything you've written will be kept."));
     // (with several templates of the kind the plugin asks which one, so the button says that there is more to come)
     const BString kind(fValues.GetString(sen::onto::journal::attr::kEntryKind, "log"));
     int32 ofKind = 0;
     for (const sen::note::Template& each : sen::note::LoadTemplates())
         ofKind += each.use && each.kind == kind.String() ? 1 : 0;
-    BAlert* alert = new BAlert(B_TRANSLATE("Template"), text.String(), B_TRANSLATE("Keep the text as it is"),
+    BAlert* alert = new BAlert(B_TRANSLATE("Template"), text.String(), B_TRANSLATE("Keep note as is"),
         ofKind > 1 ? B_TRANSLATE("Apply template" B_UTF8_ELLIPSIS) : B_TRANSLATE("Apply template"), NULL,
         B_WIDTH_AS_USUAL, B_IDEA_ALERT);
     alert->SetShortcut(0, B_ESCAPE);
@@ -1068,7 +1068,7 @@ void ShojiWindow::AskNoteHelper(uint32 what)
     request.AddMessenger("reply_to", BMessenger(this));
     status_t result = be_roster->Launch(fNoteHelper.String(), &request);
     if (result != B_OK && result != B_ALREADY_RUNNING)
-        ShowUserError("Note", "The plugin of the note could not be started.", result);
+        ShowUserError("Note", "Couldn't start the Notes plugin.", result);
 }
 
 void ShojiWindow::NoteAnswered(const BMessage& answer)
@@ -1127,9 +1127,9 @@ void ShojiWindow::RenameNote(const char* name)
         entry_ref ref;
         if (other.GetRef(&ref) != B_OK)
             return;
-        BString text(B_TRANSLATE("There is already an entry '%name%'. Open it?"));
+        BString text(B_TRANSLATE("An entry named '%name%' already exists. Open it?"));
         text.ReplaceAll("%name%", name);
-        BAlert* alert = new BAlert(B_TRANSLATE("Entry"), text.String(), B_TRANSLATE("Not now"), B_TRANSLATE("Open it"));
+        BAlert* alert = new BAlert(B_TRANSLATE("Entry"), text.String(), B_TRANSLATE("Not now"), B_TRANSLATE("Open"));
         alert->SetShortcut(0, B_ESCAPE);
         BMessage* open = new BMessage(kMsgOpenOtherNote);
         open->AddRef("refs", &ref);
@@ -1140,7 +1140,7 @@ void ShojiWindow::RenameNote(const char* name)
     if (result == B_OK)
         result = entry.GetRef(&fRef);
     if (result != B_OK) {
-        ShowUserError("Note", "The file could not be renamed.", result);
+        ShowUserError("Note", "Couldn't rename the file.", result);
         return;
     }
     fNoteText->SetFile(fRef);
@@ -1244,7 +1244,7 @@ status_t ShojiWindow::LoadAttributes(const BMessage* mimeAttrInfo, const BMessag
         ShojiAttribute abstract;
         abstract.name = shoji::kAbstractField;
         abstract.label = B_TRANSLATE("Abstract");
-        abstract.description = B_TRANSLATE("The abstract of the work, a file of its own beside it: a click on the label opens it.");
+        abstract.description = B_TRANSLATE("The work's abstract, stored as its own file alongside it. Click the label to open it.");
         abstract.type = B_STRING_TYPE;
         abstract.viewable = true;
         abstract.editable = false;
@@ -1572,7 +1572,7 @@ void ShojiWindow::WarnIfHandleDoesNotFit(const char* handle, const char* service
 {
     if (shoji::HandleFitsService(handle, service))
         return;
-    BString text(B_TRANSLATE("This does not look like a %service% handle, please verify the correct Service is selected."));
+    BString text(B_TRANSLATE("This doesn't look like a %service% handle. Please check that the right service is selected."));
     text.ReplaceAll("%service%", shoji::ServiceLabel(service));
     BAlert* alert = new BAlert(B_TRANSLATE("Account"), text.String(), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
     alert->SetFlags(alert->Flags() | B_CLOSE_ON_ESCAPE);
@@ -1593,7 +1593,7 @@ void ShojiWindow::RenameAccount(const BMessage& data, const char* handle)
         result = written < 0 ? (status_t)written : B_OK;
     }
     if (result != B_OK) {
-        ShowUserError("Change account", "The handle could not be written to the account.", result);
+        ShowUserError("Change account", "Couldn't save the handle to the account.", result);
         RefreshAccounts();
         return;
     }
@@ -1639,7 +1639,7 @@ void ShojiWindow::Revert()
     RememberNames();
     if (fNoteText != NULL) {
         if (fNoteText->Revert() != B_OK)
-            ShowUserError("Note", "The text of the note could not be put back.", B_ERROR);
+            ShowUserError("Note", "Couldn't restore the note text.", B_ERROR);
         RefreshProperties();
         if (fOpenedName != fRef.name)
             RenameNote(fOpenedName.String());
@@ -1661,7 +1661,7 @@ void ShojiWindow::AddAccount(const char* account, const char* service)
     if (result == B_ALREADY_RUNNING)
         result = B_OK;
     if (result != B_OK)
-        ShowUserError("Add account", "Robin, which adds the account, could not be started. Install the package sen_plugin_person_enricher.", result);
+        ShowUserError("Add account", "Couldn't start Robin to add this account. Install the sen_plugin_person_enricher package.", result);
 }
 
 // The accounts that the person holds (the first list of the column of lists of a person): read from the relations of the file. The template has a text field named "accounts"
@@ -1691,7 +1691,7 @@ void ShojiWindow::RefreshAccounts()
         list->SetFillsHeight(FormColumns::InListColumn(list));
         // the help: what an account is (the type of the relation says it), and what can be typed
         // (one short sentence, as every field help: how a list is used is the same in every list)
-        BString help(B_TRANSLATE("The accounts of the person on the net: Bluesky, Mastodon, GitHub, X, Matrix…"));
+        BString help(B_TRANSLATE("Online accounts for this person (Bluesky, Mastodon, GitHub, X, Matrix, etc.)."));
         shoji::SetFieldHelp(list, help.String());
         BString labelName("accounts:label");
         shoji::SetFieldHelp(fEntityView->GetView()->FindView(labelName.String()), help.String());
@@ -1794,7 +1794,7 @@ void ShojiWindow::RefreshPublications()
         layout->AddView(index, list);
         delete placeholder;
         list->SetFillsHeight(FormColumns::InListColumn(list));
-        BString help(B_TRANSLATE("The files of the work on this computer: the preprint, the accepted manuscript, the version of record. A double click opens one."));
+        BString help(B_TRANSLATE("Local files for this work (preprint, accepted manuscript, version of record). Double-click to open."));
         shoji::SetFieldHelp(list, help.String());
         BString labelName("publications:label");
         shoji::SetFieldHelp(fEntityView->GetView()->FindView(labelName.String()), help.String());
@@ -1852,7 +1852,7 @@ void ShojiWindow::RemoveAccount(const BMessage& data)
         return;
     status_t result = shoji::RemoveAccount(fRef, data.GetString("id", ""));
     if (result != B_OK)
-        ShowUserError("Remove account", "The account could not be removed from the person.", result);
+        ShowUserError("Remove account", "Couldn't remove the account from this person.", result);
 }
 
 static BString TextOf(BView* view)
@@ -2044,13 +2044,15 @@ void ShojiWindow::AskAboutExternalChange(const ShojiAttribute& attr, const char*
     theirs.Truncate(60);
     yours.Truncate(60);
 
-    BString msg(B_TRANSLATE("'%label%' was changed outside of Shoji while you are editing it.\n\n"
-        "New value:  %theirs%\nYour value:  %yours%"));
+    BString msg(B_TRANSLATE("'%label%' was modified outside of Shoji while you were editing it.\n"
+        "\n"
+        "New value:  %theirs%\n"
+        "Your value:  %yours%"));
     msg.ReplaceAll("%label%", attr.label.String());
     msg.ReplaceAll("%theirs%", theirs.IsEmpty() ? B_TRANSLATE("(removed)") : theirs.String());
     msg.ReplaceAll("%yours%", yours.IsEmpty() ? B_TRANSLATE("(empty)") : yours.String());
 
-    BAlert* alert = new BAlert("Attribute changed", msg.String(), B_TRANSLATE("Keep my change"), B_TRANSLATE("Use the new value"), NULL,
+    BAlert* alert = new BAlert("Attribute modified externally", msg.String(), B_TRANSLATE("Keep my change"), B_TRANSLATE("Use new value"), NULL,
         B_WIDTH_AS_USUAL, B_WARNING_ALERT);
     alert->SetShortcut(0, B_ESCAPE);
 
@@ -2120,7 +2122,7 @@ ShojiView* ShojiWindow::GetViewTemplateForType(const char* mimeType) {
     }
 
     if (status != B_OK) {
-        BString detail("Failed to set up view.");
+        BString detail("Couldn't set up the view.");
         ShowUserError("Error", detail.String(), status);
         delete view;
         return NULL;
@@ -2175,17 +2177,17 @@ void ShojiWindow::ShowUserError(const char *title, const char* message, status_t
 // does not block the window, it may be shown while the window is left.
 void ShojiWindow::ShowUserEditError(const ShojiAttribute& attr, status_t errorCode)
 {
-    BString msg(B_TRANSLATE("Could not store the value of '%label%'.\n"));
+    BString msg(B_TRANSLATE("Couldn't save '%label%'.\n"));
     msg.ReplaceAll("%label%", attr.label.String());
     if (errorCode == B_BAD_VALUE)
-        msg << B_TRANSLATE("The value is not valid for this attribute, the previous one has been restored.");
+        msg << B_TRANSLATE("That value isn't valid for this attribute. The previous value has been restored.");
     else {
         BString detail(B_TRANSLATE("Detail: %detail%"));
         detail.ReplaceAll("%detail%", strerror(errorCode));
         msg << detail;
     }
 
-    BAlert* alert = new BAlert("Error storing value", msg.String(), B_TRANSLATE("Oh no."));
+    BAlert* alert = new BAlert("Couldn't save value", msg.String(), B_TRANSLATE("Oh no."));
     alert->SetFlags(alert->Flags() | B_WARNING_ALERT | B_CLOSE_ON_ESCAPE);
     alert->Go(NULL);
 }

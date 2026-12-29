@@ -19,7 +19,7 @@ PersonView::PersonView() : FormColumns("Person View") {
     AddField("schema:jobTitle", B_TRANSLATE("Job title"));
     AddField("schema:worksFor", B_TRANSLATE("Company"));
     AddField("schema:homeLocation", B_TRANSLATE("Location"));
-    AddField("foaf:mbox", B_TRANSLATE("E-Mail"));
+    AddField("foaf:mbox", B_TRANSLATE("Email"));
     AddField("foaf:phone", B_TRANSLATE("Phone"));
     AddField("foaf:homepage", B_TRANSLATE("Homepage"));
     AddField("schema:birthDate", B_TRANSLATE("Birthday"));

@@ -392,7 +392,7 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
             value.Prepend("https://");
         BUrl url(value, true);
         if (!url.IsValid()) {
-            (new BAlert("link", B_TRANSLATE("This is not an address that a web browser can open."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go(NULL);
+            (new BAlert("link", B_TRANSLATE("This doesn't look like a web address a browser can open."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go(NULL);
             return B_BAD_VALUE;
         }
         return url.OpenWithPreferredApplication();
@@ -408,7 +408,7 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
             value.Remove(0, 7);
         value.Trim();
         if (value.FindFirst('@') <= 0) {
-            (new BAlert("link", B_TRANSLATE("This is not an e-mail address."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go(NULL);
+            (new BAlert("link", B_TRANSLATE("This doesn't look like a valid email address."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go(NULL);
             return B_BAD_VALUE;
         }
         value.Prepend("mailto:");
@@ -419,7 +419,7 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
     if (kind == kOrcidLink) {
         BString orcid;
         if (!OrcidOf(value, &orcid)) {
-            (new BAlert("link", B_TRANSLATE("This is not an ORCID iD (four groups of four digits, such as 0000-0002-1825-0097)."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
+            (new BAlert("link", B_TRANSLATE("This doesn't look like an ORCID iD (expected four groups of four digits, e.g., 0000-0002-1825-0097)."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL,
                 B_WARNING_ALERT))->Go(NULL);
             return B_BAD_VALUE;
         }
@@ -460,7 +460,7 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
         if (result == B_ALREADY_RUNNING)
             result = B_OK;
         if (result != B_OK)
-            (new BAlert("link", B_TRANSLATE("The FileTypes preferences could not be started."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go(NULL);
+            (new BAlert("link", B_TRANSLATE("Couldn't open FileTypes preferences."), B_TRANSLATE("OK"), NULL, NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go(NULL);
         return result;
     }
 
@@ -471,7 +471,7 @@ OpenLink(LinkKind kind, const char* text, const entry_ref& file, bool* lookupSta
         // the enricher of places is asked for the place of that name (it chooses if there are several, as it does for any file), makes it a file of its own and relates this one to it
         entry_ref plugin;
         if (be_roster->FindApp(kPlaceEnricherSignature, &plugin) != B_OK) {
-            (new BAlert("link", B_TRANSLATE("The place enricher (SEN Spaces) is not installed: it looks the place up. Install the package sen_plugin_place_enricher."), B_TRANSLATE("OK"), NULL, NULL,
+            (new BAlert("link", B_TRANSLATE("The place enricher (SEN Spaces) isn't installed. Install the sen_plugin_place_enricher package to look up places."), B_TRANSLATE("OK"), NULL, NULL,
                 B_WIDTH_AS_USUAL, B_WARNING_ALERT))->Go(NULL);
             return B_NAME_NOT_FOUND;
         }
@@ -651,7 +651,7 @@ ShojiLinkLabel::Pulse()
     if (active != fWasActive || searches != fSearched) {
         fWasActive = active;
         fSearched = searches;
-        SetToolTip(searches ? B_TRANSLATE("Searches the web for the title and the author. Enter the address of the page here, then enrich.") : NULL);
+        SetToolTip(searches ? B_TRANSLATE("Searches the web for this title and author. Paste the page URL here, then enrich.") : NULL);
         Invalidate();
     }
 }

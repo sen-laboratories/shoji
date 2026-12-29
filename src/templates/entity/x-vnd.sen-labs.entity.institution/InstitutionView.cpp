@@ -18,7 +18,7 @@ InstitutionView::InstitutionView() : FormColumns("Institution View") {
     AddField("dc:identifier", B_TRANSLATE("ROR"));
     // how to reach it, and where it is (the labels of the homepage, the e-mail address and the city are links; the city is looked up as a place)
     AddField("foaf:homepage", B_TRANSLATE("Homepage"));
-    AddField("foaf:mbox", B_TRANSLATE("E-Mail"));
+    AddField("foaf:mbox", B_TRANSLATE("Email"));
     AddField("foaf:phone", B_TRANSLATE("Phone"));
     AddField("schema:addressLocality", B_TRANSLATE("City"));
     AddField("schema:addressCountry", B_TRANSLATE("Country"));

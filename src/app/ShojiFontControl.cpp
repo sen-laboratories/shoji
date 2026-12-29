@@ -133,7 +133,7 @@ static BMenuItem* FamilyItem(const char* family, const char* label)
 BPopUpMenu* ShojiFontControl::_FontMenu(const std::vector<std::string>& suggested)
 {
     BPopUpMenu* menu = new BPopUpMenu("font", false, false);
-    menu->AddItem(new BMenuItem(B_TRANSLATE("As usual"), FontMessage("", "")));
+    menu->AddItem(new BMenuItem(B_TRANSLATE("Default"), FontMessage("", "")));
     BMenu* preferred = new BMenu(B_TRANSLATE("Suggested" B_UTF8_ELLIPSIS));
     for (const std::string& family : suggested) {
         if (BMenuItem* item = FamilyItem(family.c_str(), family.c_str()))
@@ -169,7 +169,7 @@ ShojiFontControl::ShojiFontControl(const char* name, const std::vector<std::stri
         const int size = i == 0 ? 0 : kSizes[i - 1];
         BMessage* chosen = new BMessage(kMsgSize);
         chosen->AddInt32("size", size);
-        fSizes->AddItem(new BMenuItem(size == 0 ? B_TRANSLATE("As usual") : std::to_string(size).c_str(), chosen));
+        fSizes->AddItem(new BMenuItem(size == 0 ? B_TRANSLATE("Default") : std::to_string(size).c_str(), chosen));
     }
     fFontField = new BMenuField("font:menu", NULL, fFonts);
     fSizeField = new BMenuField("size:menu", NULL, fSizes);
@@ -215,7 +215,7 @@ std::string ShojiFontControl::Value() const
 // the menus and the sample show the value
 void ShojiFontControl::_Show()
 {
-    std::string label = fFamily.empty() ? B_TRANSLATE("As usual") : fFamily;
+    std::string label = fFamily.empty() ? B_TRANSLATE("Default") : fFamily;
     if (!fStyle.empty())
         label += " " + fStyle;
     BFont font(be_plain_font);

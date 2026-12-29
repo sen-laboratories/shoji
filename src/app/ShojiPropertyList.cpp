@@ -125,7 +125,7 @@ public:
         SetLowColor(ViewColor());
         font_height height;
         GetFontHeight(&height);
-        DrawString(B_TRANSLATE("No front matter: double-click to add a property."), BPoint(be_control_look->DefaultLabelSpacing(), ceilf(height.ascent) + 3));
+        DrawString(B_TRANSLATE("No front matter yet — double-click to add a property."), BPoint(be_control_look->DefaultLabelSpacing(), ceilf(height.ascent) + 3));
         PopState();
     }
 

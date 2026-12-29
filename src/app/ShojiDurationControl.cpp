@@ -18,7 +18,7 @@ ShojiDurationControl::ShojiDurationControl(const char* name, const char* label, 
     :
     BTextControl(name, label, "", message)
 {
-    SetToolTip(B_TRANSLATE("Hours, minutes and seconds: 01:55:00"));
+    SetToolTip(B_TRANSLATE("Hours, minutes, and seconds (e.g., 01:55:00)"));
 }
 
 

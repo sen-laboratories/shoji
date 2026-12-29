@@ -100,7 +100,7 @@ void ShojiPluginSettingsWindow::_Ask()
     ask.AddMessenger(sensei::key::kReplyTo, BMessenger(this));
     status_t status = be_roster->Launch(fSignature.String(), &ask);
     if (status != B_OK && status != B_ALREADY_RUNNING) {
-        BString text(B_TRANSLATE("The plugin could not be started: %error%"));
+        BString text(B_TRANSLATE("Couldn't start the plugin: %error%"));
         text.ReplaceAll("%error%", strerror(status));
         fStatus->SetText(text.String());
         return;
@@ -126,7 +126,7 @@ void ShojiPluginSettingsWindow::_Ready(BMessage* message)
         fSession = message->ReturnAddress();
     BMessage settings;
     if (message->GetInt32(form::kFieldResult, B_OK) != B_OK || message->FindMessage(form::kFieldSettings, &settings) != B_OK) {
-        fStatus->SetText(B_TRANSLATE("There are no settings."));
+        fStatus->SetText(B_TRANSLATE("This plugin has no settings."));
         return;
     }
     fSchema.MakeEmpty();
@@ -217,7 +217,7 @@ void ShojiPluginSettingsWindow::MessageReceived(BMessage* message)
             fForm->Defaults();
             break;
         case kMsgNoAnswer:
-            fStatus->SetText(B_TRANSLATE("The plugin does not answer."));
+            fStatus->SetText(B_TRANSLATE("The plugin isn't responding."));
             break;
         default:
             if (message->IsReply())
