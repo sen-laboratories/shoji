@@ -73,11 +73,13 @@
 #include <sen/SenRepeatPicker.h>
 #include <sen/SenRecurrence.h>
 #include <sen/SenTimeAttributes.h>
+#include <sen/SenPrivacy.h>
 
 #include "ShojiWindow.h"
 #include "ShojiView.h"
 #include "ShojiGenericFormView.h"
 #include "ShojiTemplateView.h"
+#include "../templates/entity/x-vnd.sen-labs.entity.place/PlaceMapView.h"
 #include "ShojiDateControl.h"
 #include "ShojiDateTimeControl.h"
 #include "ShojiListControl.h"
@@ -200,6 +202,9 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
         return;
     }
 
+    // (the map of a restricted or private place is not fetched by itself: the map server would learn where it is)
+    if (PlaceMapView* map = dynamic_cast<PlaceMapView*>(fEntityView->GetView()->FindView(PlaceMapView::ViewName())))
+        map->SetHeld(sen::privacy::LookupLevel(fRef) != sen::access::kPublic);
     fEntityView->Populate(fAttrs, &fValues);
     SetLinkFile(fEntityView->GetView(), fRef);
     RefreshAccounts();

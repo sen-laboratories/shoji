@@ -47,6 +47,8 @@ class PlaceMapView : public BView {
 
         /** The position and the box of a place from the attribute values of its file (`schema:latitude`, `schema:longitude`, `SEN:boxSouth`...); shows no map if there is no position. */
         void                SetPlace(const BMessage* values);
+        /** A restricted or private place: nothing is asked of a map server for it until the user says so, with a click on the map. */
+        void                SetHeld(bool held);
         /** Chooses the style of the map (an id of sen::mapstyles) and keeps the choice in the settings of Shoji; an empty id takes the choice back (the default of the plugin settings). */
         void                SetStyle(const char* id);
         void                SetPosition(double latitude, double longitude, bool hasBox, double south, double north, double west, double east);
@@ -69,6 +71,7 @@ class PlaceMapView : public BView {
         struct Fetcher;
 
     private:
+        bool                fHeld = false;    // restricted or private, and not allowed to be looked up
         void                _Init();
         void                _Layout();
         BBitmap*            _TileBitmap(int zoom, int x, int y, bool* primary);

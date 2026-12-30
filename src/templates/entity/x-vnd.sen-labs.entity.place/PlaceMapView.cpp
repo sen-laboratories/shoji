@@ -12,6 +12,8 @@
 #include <Font.h>
 #include <LayoutUtils.h>
 #include <MenuItem.h>
+#include <Alert.h>
+#include <Invoker.h>
 #include <MessageRunner.h>
 #include <Message.h>
 #include <Path.h>
@@ -56,6 +58,7 @@ const int kMissingStreak = 3;							// this many tiles in a row that a style doe
 const bigtime_t kSparsePause = 30 * 1000000LL;			// ... this long (then the standard map is asked at once, without the detour)
 const int kFetchThreads = 2;							// (the tile usage policy of OpenStreetMap allows two connections)
 const uint32 kStyleChosen = 'mSty';
+const uint32 kLoadAllowed = 'mLdA';
 const uint32 kSpin = 'mSpn';
 const bigtime_t kSpinInterval = 90000;				// (about 11 steps a second)
 const int kSpokes = 12;
@@ -370,6 +373,15 @@ void PlaceMapView::MouseDown(BPoint where)
     if (Window() != NULL && Window()->CurrentMessage() != NULL)
         Window()->CurrentMessage()->FindInt32("buttons", &buttons);
     if ((buttons & B_SECONDARY_MOUSE_BUTTON) == 0) {
+        if (fHeld && fHasPosition) {
+            // (the map server learns where the place is: only with a yes, which counts for this view)
+            BAlert* alert = new BAlert("map", "This place is restricted or private. Load its map from the internet anyway?",
+                "Load map", "Cancel", NULL, B_WIDTH_AS_USUAL, B_WARNING_ALERT);
+            alert->SetShortcut(1, B_ESCAPE);
+            alert->SetDefaultButton(alert->ButtonAt(1));
+            alert->Go(new BInvoker(new BMessage(kLoadAllowed), this));
+            return;
+        }
         BView::MouseDown(where);
         return;
     }
@@ -419,6 +431,16 @@ void PlaceMapView::SetPlace(const BMessage* values)
     bool hasBox = ParseDegrees(values, "SEN:boxSouth", &south) && ParseDegrees(values, "SEN:boxNorth", &north)
         && ParseDegrees(values, "SEN:boxWest", &west) && ParseDegrees(values, "SEN:boxEast", &east);
     SetPosition(latitude, longitude, hasBox, south, north, west, east);
+}
+
+
+void PlaceMapView::SetHeld(bool held)
+{
+    if (fHeld == held)
+        return;
+    fHeld = held;
+    _Layout();
+    Invalidate();
 }
 
 
@@ -478,7 +500,7 @@ BSize PlaceMapView::MaxSize()
 /** the zoom for the size of the view, and the tiles that are not here yet are asked for */
 void PlaceMapView::_Layout()
 {
-    if (!fHasPosition)
+    if (!fHasPosition || fHeld)
         return;
     BRect bounds = Bounds();
     double width = bounds.Width() + 1, height = bounds.Height() + 1;
@@ -603,6 +625,11 @@ void PlaceMapView::MessageReceived(BMessage* message)
         Invalidate();
         return;
     }
+    if (message->what == kLoadAllowed) {
+        if (message->GetInt32("which", 1) == 0)
+            SetHeld(false);
+        return;
+    }
     if (message->what == kStyleChosen) {
         SetStyle(message->GetString("style", ""));
         return;
@@ -694,6 +721,17 @@ void PlaceMapView::Draw(BRect updateRect)
         FillRect(bounds);
         SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
         const char* text = "No position yet";
+        font_height height;
+        GetFontHeight(&height);
+        DrawString(text, BPoint((bounds.Width() - StringWidth(text)) / 2, bounds.Height() / 2 + height.ascent / 2));
+        return;
+    }
+
+    if (fHeld) {
+        SetHighColor(tint_color(ui_color(B_PANEL_BACKGROUND_COLOR), B_DARKEN_1_TINT));
+        FillRect(bounds);
+        SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
+        const char* text = "Click to load the map";
         font_height height;
         GetFontHeight(&height);
         DrawString(text, BPoint((bounds.Width() - StringWidth(text)) / 2, bounds.Height() / 2 + height.ascent / 2));
