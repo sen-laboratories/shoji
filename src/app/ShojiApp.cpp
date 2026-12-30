@@ -4,7 +4,6 @@
  */
 
 #include <Alert.h>
-#include <AppFileInfo.h>
 #include <Bitmap.h>
 #include <FindDirectory.h>
 #include <Roster.h>
@@ -18,8 +17,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include <sen/SenAbout.h>
 #include <sen/SenStripeDialog.h>
-#include <sen/SenVersion.h>
 
 #include "ShojiApp.h"
 #include "ShojiSettingsWindow.h"
@@ -181,28 +180,10 @@ static BBitmap* LoadLogo(float height)
     return NULL;
 }
 
-// The About window of SEN (sento, SenStripeDialog.h): the name, the version and the description of the version resource, and the logo on the stripe.
+// The About window of SEN (sento, SenAbout.h): the name, the version and the description of the version resource, the logo on the stripe, and the button to support the project.
 void ShojiApp::AboutRequested()
 {
-    app_info info;
-    if (GetAppInfo(&info) != B_OK)
-        return;
-
-    version_info version;
-    memset(&version, 0, sizeof(version));
-    BFile file(&info.ref, B_READ_ONLY);
-    BAppFileInfo appInfo(&file);
-    bool hasVersion = file.InitCheck() == B_OK && appInfo.GetVersionInfo(&version, B_APP_VERSION_KIND) == B_OK;
-
-    BString name(hasVersion && version.short_info[0] != '\0' ? version.short_info : info.ref.name);
-    BString number;
-    if (hasVersion)
-        number = sen::VersionText(version, info.ref);	// 1.0.0-beta.7-9: the package revision is added
-    BString copyright("Copyright " B_UTF8_COPYRIGHT " 2024-2026 SEN Labs e.U.\nPart of SEN, the Semantic Extensions\nNative for Haiku (MIT license).");
-
-    sen::AboutDialog* window = new sen::AboutDialog(name.String(), number.String(), hasVersion ? version.long_info : "", copyright.String(),
-        LoadLogo(128));
-    window->ShowCentered();
+    sen::ShowAboutWindow("part of SEN (Semantic Extensions Native).", LoadLogo(sen::kPluginLogoHeight), false);
 }
 
 void ShojiApp::ArgvReceived(int32 argc, char **argv)
