@@ -34,6 +34,8 @@ namespace sen {
 class StripeView;
 }
 
+namespace shoji { class ContextBinding; }
+
 class ShojiWindow : public BWindow
 {
     public:
@@ -59,6 +61,7 @@ class ShojiWindow : public BWindow
         int32               PageCount();
         /** "12 pages", empty without a PageCount(): the caption under the picture */
         BString             PageCountText();
+        BString             StripeCaption();
         bool                IsFileWritable() const;
         status_t            LoadAttributes(const BMessage* mimeAttrInfo, const BMessage* superTypeAttrInfo);
         void                ConnectControls();
@@ -78,6 +81,8 @@ class ShojiWindow : public BWindow
         void                UpdateRevertButton();
         // the form is centred on the line through the middle of the picture (a third of the height), as the stripe has it
         void                AlignForm();
+        /** the window as high as its form needs, and the form placed in it */
+        void                FitForm();
         BMenuBar*           BuildMenuBar();
         float               MenuBarHeight() const;
         float               BlockHeight() const;
@@ -135,6 +140,7 @@ class ShojiWindow : public BWindow
 
     private:
         entry_ref           fRef;
+        shoji::ContextBinding* fContext = nullptr;    ///< the rows of a context that are no attributes (ShojiContext.h)
         bool                fWritable;
         ShojiView*          fEntityView;
         ShojiAttributeList  fAttrs;

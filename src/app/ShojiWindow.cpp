@@ -80,6 +80,8 @@
 #include "ShojiGenericFormView.h"
 #include "ShojiTemplateView.h"
 #include "../templates/entity/x-vnd.sen-labs.entity.place/PlaceMapView.h"
+#include "ShojiContext.h"
+#include <sen/SenMimeTypes.h>
 #include "ShojiDateControl.h"
 #include "ShojiDateTimeControl.h"
 #include "ShojiListControl.h"
@@ -206,6 +208,11 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     if (PlaceMapView* map = dynamic_cast<PlaceMapView*>(fEntityView->GetView()->FindView(PlaceMapView::ViewName())))
         map->SetHeld(sen::privacy::LookupLevel(fRef) != sen::access::kPublic);
     fEntityView->Populate(fAttrs, &fValues);
+    if (fMimeType == sen::mime::kContext) {
+        fContext = new shoji::ContextBinding(fRef, fEntityView->GetView());
+        AddHandler(fContext);
+        fContext->Build();
+    }
     SetLinkFile(fEntityView->GetView(), fRef);
     RefreshAccounts();
     RefreshPublications();
@@ -241,7 +248,10 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     BBitmap* picture = LoadPicture(PictureSize(), &full);
     fPictureHeight = picture != NULL ? picture->Bounds().Height() + 1 : 0;
     fStripe = new sen::StripeView(picture, full);
-    fStripe->SetCaption(PageCountText().String());
+    fStripe->SetCaption(StripeCaption().String());
+    // (the name of a context is a link to its folder)
+    if (fContext != NULL)
+        fStripe->SetCaptionLink(BMessage(shoji::kMsgContextFolder), BMessenger(fContext));
     root->AddView(fStripe);
     // (the form scrolls if the window is lower than it needs: it can be made as low as one likes)
     fScroller = new ShojiFormScroller(panel);
@@ -251,53 +261,15 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
     // (the columns measured again in the window: the fields have their final width only there)
     FormColumns::Balance(entity);
     ConnectControls();
+    if (fContext != NULL)
+        fContext->Attach();
     ApplyReadOnly();
     // a full name of two words with no first and last name: they are filled in (a change like one that is typed, stored with the others or taken back with Revert)
     RememberNames();
     PrefillNames();
 
-    // the window is as high as its form needs, not a fixed height: for the picture, and for the form to be centred on the line of the picture
-    // (a third of the height) with its margin above and the button below
-    const float margin = sen::DialogMargin();
-    const float formHeight = BlockHeight();
-    const float needed = margin + formHeight + margin;
-    // (centred on the line of the picture a form needs three times its half height and the margin: if that is much more than it needs, the form
-    //  gets what it needs and stands a little lower than the picture, as a tall form has to)
-    float aligned = 3 * (margin + formHeight / 2);
-    if (aligned > needed * 1.35f)
-        aligned = needed;
-    const float pictureArea = margin * 2 + fPictureHeight;
-    // The whole form is the most that the window shows below its menu bar: no empty space below it. A form that fits on the screen fixes the height (the window is
-    // made wider or narrower only; nothing is scrolled, and the form does not move while the window is resized); a form that is higher than the screen gets what the
-    // screen has, the rest is scrolled.
-    const float formArea = ceilf(std::max(needed, std::max(aligned, pictureArea)));
-    BScreen screen(this);
-    const float screenHeight = std::max(screen.Frame().Height() - 120, 300.0f) - MenuBarHeight();
-    const bool fits = formArea <= screenHeight;
-    fScroller->SetHeightLimits(fits ? formArea : std::min(formArea, 120.0f), formArea);
-    ResizeTo(Bounds().Width(), (fits ? formArea : screenHeight) + MenuBarHeight());
-    AlignForm();
-    if (fNoteText != NULL) {
-        // a note: the editor takes what the window has, which can be made as high as one likes
-        const float line = fNoteText->LineHeight();
-        float front = 0;
-        if (!fFrontRow->IsHidden(fFrontRow)) {
-            front = fProperties->IsHidden(fProperties) ? fFrontHeader->PreferredSize().Height() : fProperties->Height();
-            front += be_control_look->DefaultItemSpacing();
-        }
-        const float base = margin * 2 + formHeight + be_control_look->DefaultItemSpacing() * 2 + front + 4;
-        fScroller->SetHeightLimits(std::min(base + kMinNoteLines * line, screenHeight), B_SIZE_UNLIMITED);
-        ResizeTo(std::max(Bounds().Width(), be_plain_font->StringWidth("M") * 60), std::min(base + kNoteLines * line, screenHeight) + MenuBarHeight());
-        AlignForm();
-    }
+    FitForm();
     RefreshCitations();
-    // (the form with the margins that AlignForm() gave it may ask a pixel more than reckoned: the window follows it, so no scroll bar is left for that pixel)
-    const float panelHeight = ceilf(fPanel->MinSize().Height());
-    if (fNoteText == NULL && fits && panelHeight > formArea && panelHeight <= screenHeight) {
-        fScroller->SetHeightLimits(panelHeight, panelHeight);
-        ResizeTo(Bounds().Width(), panelHeight + MenuBarHeight());
-        AlignForm();
-    }
 
     // others may change the attributes while the window is open
     BNode node(&fRef);
@@ -310,6 +282,11 @@ ShojiWindow::ShojiWindow(const entry_ref* ref) : BWindow(
 ShojiWindow::~ShojiWindow()
 {
     stop_watching(this);
+
+    if (fContext != NULL) {
+        RemoveHandler(fContext);
+        delete fContext;
+    }
 
     // (the lists follow text views of this window: they end while the views are there)
     for (sen::FilterPopUpMenu* menu : fFilterMenus)
@@ -449,7 +426,7 @@ void ShojiWindow::RefreshPicture()
     BBitmap* picture = LoadPicture(PictureSize(), &full);
     fPictureHeight = picture != NULL ? picture->Bounds().Height() + 1 : 0;
     fStripe->SetPicture(picture, full);
-    fStripe->SetCaption(PageCountText().String());
+    fStripe->SetCaption(StripeCaption().String());
     AlignForm();
 }
 
@@ -466,6 +443,12 @@ int32 ShojiWindow::PageCount()
 }
 
 // The number of pages under the picture: "12 pages".
+// What stands below the picture: the name of a context (a link), else how many pages a document has.
+BString ShojiWindow::StripeCaption()
+{
+    return fContext != NULL ? BString(fRef.name) : PageCountText();
+}
+
 BString ShojiWindow::PageCountText()
 {
     const int32 pages = PageCount();
@@ -528,6 +511,27 @@ bool ShojiWindow::HandleEditKey(BMessage* message)
 void ShojiWindow::MessageReceived(BMessage* message)
 {
     switch (message->what) {
+        case shoji::kMsgContextRenamed:
+            if (message->FindRef("refs", &fRef) == B_OK) {
+                fOpenedName = fRef.name;
+                SetLinkFile(fEntityView->GetView(), fRef);
+                UpdateTitle();
+                if (fStripe != NULL)
+                    fStripe->SetCaption(StripeCaption().String());
+            }
+            break;
+        case shoji::kMsgContextResized:
+        {
+            // (rows were added or taken away: the form is as high as it asks for now)
+            BView* entity = fEntityView->GetView();
+            entity->InvalidateLayout(true);
+            // (measured again without the limit of before; the minimum can be more than the preferred height once the date controls are in the window)
+            entity->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+            entity->InvalidateLayout(true);
+            entity->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, std::max(entity->PreferredSize().Height(), entity->MinSize().Height())));
+            FitForm();
+            break;
+        }
         case SHOJI_MSG_ATTR_EDITED:
         case SHOJI_MSG_ATTR_COMMIT:
         {
@@ -662,6 +666,9 @@ void ShojiWindow::MessageReceived(BMessage* message)
         {
             // the label of a field was clicked (the homepage: the web browser; the location: the place enricher): what the field says now is followed
             const char* name = NULL;
+            // (the place or the event of a context: no attribute, the context knows what its field shows)
+            if (fContext != NULL && message->FindString("attribute", &name) == B_OK && fContext->OpenLinked(name))
+                break;
             BTextControl* field = message->FindString("attribute", &name) == B_OK ? dynamic_cast<BTextControl*>(FindControl(name)) : NULL;
             if (name != NULL && shoji::LinkKindOf(name, fMimeType.String()) == shoji::kCitationsLink) {
                 // (not what the field says: the relations of the file)
@@ -816,6 +823,51 @@ float ShojiWindow::MenuBarHeight() const
 float ShojiWindow::BlockHeight() const
 {
     return fEntityView->GetView()->ExplicitMaxSize().Height() + be_control_look->DefaultItemSpacing() + fRevertButton->PreferredSize().Height();
+}
+
+void ShojiWindow::FitForm()
+{
+    // the window is as high as its form needs, not a fixed height: for the picture, and for the form to be centred on the line of the picture
+    // (a third of the height) with its margin above and the button below
+    const float margin = sen::DialogMargin();
+    const float formHeight = BlockHeight();
+    const float needed = margin + formHeight + margin;
+    // (centred on the line of the picture a form needs three times its half height and the margin: if that is much more than it needs, the form
+    //  gets what it needs and stands a little lower than the picture, as a tall form has to)
+    float aligned = 3 * (margin + formHeight / 2);
+    if (aligned > needed * 1.35f)
+        aligned = needed;
+    const float pictureArea = margin * 2 + fPictureHeight;
+    // The whole form is the most that the window shows below its menu bar: no empty space below it. A form that fits on the screen fixes the height (the window is
+    // made wider or narrower only; nothing is scrolled, and the form does not move while the window is resized); a form that is higher than the screen gets what the
+    // screen has, the rest is scrolled.
+    const float formArea = ceilf(std::max(needed, std::max(aligned, pictureArea)));
+    BScreen screen(this);
+    const float screenHeight = std::max(screen.Frame().Height() - 120, 300.0f) - MenuBarHeight();
+    const bool fits = formArea <= screenHeight;
+    fScroller->SetHeightLimits(fits ? formArea : std::min(formArea, 120.0f), formArea);
+    ResizeTo(Bounds().Width(), (fits ? formArea : screenHeight) + MenuBarHeight());
+    AlignForm();
+    if (fNoteText != NULL) {
+        // a note: the editor takes what the window has, which can be made as high as one likes
+        const float line = fNoteText->LineHeight();
+        float front = 0;
+        if (!fFrontRow->IsHidden(fFrontRow)) {
+            front = fProperties->IsHidden(fProperties) ? fFrontHeader->PreferredSize().Height() : fProperties->Height();
+            front += be_control_look->DefaultItemSpacing();
+        }
+        const float base = margin * 2 + formHeight + be_control_look->DefaultItemSpacing() * 2 + front + 4;
+        fScroller->SetHeightLimits(std::min(base + kMinNoteLines * line, screenHeight), B_SIZE_UNLIMITED);
+        ResizeTo(std::max(Bounds().Width(), be_plain_font->StringWidth("M") * 60), std::min(base + kNoteLines * line, screenHeight) + MenuBarHeight());
+        AlignForm();
+    }
+    // (the form with the margins that AlignForm() gave it may ask a pixel more than reckoned: the window follows it, so no scroll bar is left for that pixel)
+    const float panelHeight = ceilf(fPanel->MinSize().Height());
+    if (fNoteText == NULL && fits && panelHeight > formArea && panelHeight <= screenHeight) {
+        fScroller->SetHeightLimits(panelHeight, panelHeight);
+        ResizeTo(Bounds().Width(), panelHeight + MenuBarHeight());
+        AlignForm();
+    }
 }
 
 // The fields are centred on the same line as the picture of the stripe (sen::StripePictureTop()), so that they line up with it however high the window is;
@@ -1185,6 +1237,8 @@ void ShojiWindow::WindowActivated(bool active)
     if (!active)
         CommitAll();
     else {
+        if (fContext != NULL)
+            fContext->Reload();
         RefreshAbstract();     // (it may have been edited in its own window meanwhile)
         ShowFrontMatter();     // (the settings of the journal may have been changed)
         if (fNoteText != NULL && fNoteText->FileChanged() == B_BUSY)
@@ -1311,7 +1365,9 @@ void ShojiWindow::ConnectControls()
 
             // an attribute that has common values (the kinds of an event, in the ontology) gets the list that follows what is typed; other text is taken if the ontology allows it
             sen::attrvalues::Values values;
-            if (sen::attrvalues::Load(fMimeType.String(), attr.name.String(), &values)) {
+            // (the access levels are declared once, at the supertype of the entities)
+            if (sen::attrvalues::Load(fMimeType.String(), attr.name.String(), &values)
+                    || (attr.name == sen::access::kAttribute && sen::attrvalues::Load("entity", attr.name.String(), &values))) {
                 BMessage* chosen = new BMessage(SHOJI_MSG_CHOSEN);
                 chosen->AddString(SHOJI_FIELD_ATTR, attr.name.String());
                 sen::FilterPopUpMenu* menu = new sen::FilterPopUpMenu(attr.name.String(), chosen);
@@ -2091,6 +2147,9 @@ void ShojiWindow::UpdateRevertButton()
 
 status_t ShojiWindow::CommitAll()
 {
+    // (a name that was typed for the place or the event of a context)
+    if (fContext != NULL)
+        fContext->Commit();
     status_t result = B_OK;
     std::set<std::string> dirty(fDirty);
 

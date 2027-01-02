@@ -28,6 +28,7 @@
 
 // custom template views
 #include "../templates/application/x-person/ContactView.h"
+#include "../templates/classification/x-vnd.sen-labs.entity.context/ContextView.h"
 #include "../templates/document/scientific-paper/PaperView.h"
 #include "../templates/entity/x-vnd.sen-labs.entity.account/AccountView.h"
 #include "../templates/entity/x-vnd.sen-labs.entity.book/BookView.h"
@@ -61,6 +62,7 @@ struct TemplateSpec {
 const float kPageScale = 1.75f;
 
 BView* CreateContactView() { return new ContactView(); }
+BView* CreateContextView() { return new ContextView(); }
 BView* CreateAccountView() { return new AccountView(); }
 BView* CreateBookView() { return new BookView(); }
 BView* CreateInstitutionView() { return new InstitutionView(); }
@@ -74,6 +76,7 @@ BView* CreateJournalView() { return new JournalView(); }
 
 const TemplateSpec kTemplates[] = {
     { "application/x-person", CreateContactView, 1 },
+    { "classification/x-vnd.sen-labs.entity.context", CreateContextView, 1 },
     { "entity/x-vnd.sen-labs.entity.account", CreateAccountView, 1 },
     { "entity/x-vnd.sen-labs.entity.book", CreateBookView, 1 },
     { "entity/x-vnd.sen-labs.entity.institution", CreateInstitutionView, 1 },

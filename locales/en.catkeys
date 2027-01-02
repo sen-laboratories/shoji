@@ -1,6 +1,7 @@
-1	English	application/x-vnd.sen-labs.shoji	3887319336
+1	English	application/x-vnd.sen-labs.shoji	1969648310
 Edit	ShojiPropertyList		Edit
 Same as	PersonView		Same as
+The default context is everything: it isn't switched to by itself.	ShojiContext		The default context is everything: it isn't switched to by itself.
 Quit	ShojiMessageWindow		Quit
 Semantic Type	ShojiWindow		Semantic Type
 Publications	ReferenceView		Publications
@@ -22,16 +23,19 @@ Type	PlaceView		Type
 Not now	ShojiWindow		Not now
 Edit	ShojiListControl		Edit
 (empty)	ShojiWindow		(empty)
+Access	ContextView		Access
 Last name	PersonView		Last name
-Publisher	ReferenceView		Publisher
 Phone	PersonView		Phone
+Publisher	ReferenceView		Publisher
 Default	ShojiFontControl		Default
+Description	ContextView		Description
 Defaults	ShojiMessageWindow		Defaults
 OK	ShojiWindow		OK
 Description	EventView		Description
 DOI	PaperView		DOI
 %count% pages	ShojiWindow		%count% pages
 Full name	InstitutionView		Full name
+The context can't have this name.	ShojiContext		The context can't have this name.
 This plugin has no settings.	ShojiPluginSettings		This plugin has no settings.
 Name	PlaceView		Name
 Edit	ShojiMessageInspector		Edit
@@ -52,8 +56,8 @@ That value isn't valid for this attribute. The previous value has been restored.
 ZIP code	ContactView		ZIP code
 Same as	PlaceView		Same as
 DOI	ReferenceView		DOI
-New	ShojiTableControl		New
 Quit	ShojiWindow		Quit
+New	ShojiTableControl		New
 Keep my version	ShojiWindow		Keep my version
 Defaults	ShojiPluginSettings		Defaults
 Revert	ShojiMessageWindow		Revert
@@ -120,14 +124,17 @@ Settings…	ShojiMessageWindow		Settings…
 New…	ShojiListControl		New…
 File	ShojiWindow		File
 The quick brown fox jumps over the lazy dog.	ShojiFontControl		The quick brown fox jumps over the lazy dog.
+Birthday	PersonView		Birthday
 Revert	ShojiWindow		Revert
 Email	InstitutionView		Email
-Birthday	PersonView		Birthday
 Company	ContactView		Company
 Hours, minutes, and seconds (e.g., 01:55:00)	ShojiDurationControl		Hours, minutes, and seconds (e.g., 01:55:00)
+Place	ContextView		Place
 Form	ShojiMessageWindow		Form
 ISBN	BookView		ISBN
 Couldn't save '%label%'.\n	ShojiWindow		Couldn't save '%label%'.\n
+Activate on time	ContextView		Activate on time
+New place	ShojiContext		New place
 Elevation	PlaceView		Elevation
 URL	EventView		URL
 Keep note as is	ShojiWindow		Keep note as is
@@ -136,6 +143,7 @@ Description	PlaceView		Description
 File	ShojiMessageWindow		File
 Journal settings	ShojiWindow		Journal settings
 About Shoji	ShojiWindow		About Shoji
+Event	ContextView		Event
 Cited as	ReferenceView		Cited as
 Revert to defaults	ShojiSettingsWindow		Revert to defaults
 Copy path key	ShojiMessageInspector		Copy path key
@@ -151,6 +159,7 @@ Citations	InstitutionView		Citations
 This doesn't look like a %service% handle. Please check that the right service is selected.	ShojiWindow		This doesn't look like a %service% handle. Please check that the right service is selected.
 Subjects	BookView		Subjects
 Replaces existing defaults for those types (for example, People for contacts).	ShojiSettingsWindow		Replaces existing defaults for those types (for example, People for contacts).
+OK	ShojiContext		OK
 Invalid value for '%field%': %detail%\nThe previous value has been restored.	ShojiMessageWindow		Invalid value for '%field%': %detail%\nThe previous value has been restored.
 Abstract	PaperView		Abstract
 Account	ShojiWindow		Account
@@ -174,7 +183,9 @@ OK	ShojiLinkLabel		OK
 About Shoji	ShojiMessageWindow		About Shoji
 Other names	InstitutionView		Other names
 Load new version	ShojiWindow		Load new version
+It couldn't be linked to the context.	ShojiContext		It couldn't be linked to the context.
 Title	EventView		Title
+Create ‘%text%’…	ShojiContext		Create ‘%text%’…
 Tags	JournalView		Tags
 Revert	ShojiPluginSettings		Revert
 Photo license	PersonView		Photo license
@@ -182,14 +193,18 @@ Source	ReferenceView		Source
 Publisher	BookView		Publisher
 The plugin isn't responding.	ShojiPluginSettings		The plugin isn't responding.
 Published in	PaperView		Published in
+New event	ShojiContext		New event
 Couldn't open FileTypes preferences.	ShojiLinkLabel		Couldn't open FileTypes preferences.
 An entry named '%name%' already exists. Open it?	ShojiWindow		An entry named '%name%' already exists. Open it?
 Pages	BookView		Pages
+Also linked:	ShojiContext		Also linked:
 Suggested…	ShojiFontControl		Suggested…
+Name	ContextView		Name
 Local files for this work (preprint, accepted manuscript, version of record). Double-click to open.	ShojiWindow		Local files for this work (preprint, accepted manuscript, version of record). Double-click to open.
 months	ShojiWindow		months
 Topics	InstitutionView		Topics
 Keep my change	ShojiWindow		Keep my change
+From	ContextView		From
 Full text	ReferenceView		Full text
 Find source	ShojiLinkLabel		Find source
 Shoji Settings	ShojiSettingsWindow		Shoji Settings
@@ -199,6 +214,7 @@ Never	ShojiWindow		Never
 Mobile	ContactView		Mobile
 Status	EventView		Status
 Kind of work	PaperView		Kind of work
+There is a context with this name already.	ShojiContext		There is a context with this name already.
 Published in	ReferenceView		Published in
 Title	BookView		Title
 Country	ContactView		Country
@@ -208,8 +224,9 @@ Event Type	EventView		Event Type
 Delete	ShojiTableControl		Delete
 ORCID	PersonView		ORCID
 City	InstitutionView		City
-Open	ShojiPropertyList		Open
+To	ContextView		To
 Nickname	PersonView		Nickname
+Open	ShojiPropertyList		Open
 Shoji only opens files when asked explicitly (via SEN menus or Open With).	ShojiSettingsWindow		Shoji only opens files when asked explicitly (via SEN menus or Open With).
 This doesn't look like an ORCID iD (expected four groups of four digits, e.g., 0000-0002-1825-0097).	ShojiLinkLabel		This doesn't look like an ORCID iD (expected four groups of four digits, e.g., 0000-0002-1825-0097).
 Nothing to configure here.	ShojiMessageView		Nothing to configure here.
@@ -218,6 +235,7 @@ On	ShojiWindow	the last day of a repeat	On
 Date	ReferenceView		Date
 Couldn't start the plugin: %error%	ShojiPluginSettings		Couldn't start the plugin: %error%
 Where the event takes place. Click the label to look up the place.	EventView		Where the event takes place. Click the label to look up the place.
+It couldn't be made.	ShojiContext		It couldn't be made.
 Cancel	ShojiMessageView		Cancel
 Shoji isn't the default application for any file type.	ShojiSettingsWindow		Shoji isn't the default application for any file type.
 Picture license	PlaceView		Picture license
@@ -230,8 +248,8 @@ Cited %total% times (%local% local)	ShojiWindow		Cited %total% times (%local% lo
 Cancel	ShojiWindow		Cancel
 Email	ContactView		Email
 Open access	ReferenceView		Open access
-Shoji Entity Viewer	ShojiWindow		Shoji Entity Viewer
 Associate Shoji with:	ShojiSettingsWindow		Associate Shoji with:
+Shoji Entity Viewer	ShojiWindow		Shoji Entity Viewer
 All file types with a Shoji template	ShojiSettingsWindow		All file types with a Shoji template
 New	ShojiListControl		New
 City	PlaceView		City
@@ -255,5 +273,6 @@ Semantic Type	ReferenceView		Semantic Type
 This doesn't look like a web address a browser can open.	ShojiLinkLabel		This doesn't look like a web address a browser can open.
 Oh no.	ShojiWindow		Oh no.
 Meeting URL	EventView		Meeting URL
+Activate when nearby	ContextView		Activate when nearby
 (attribute type '%name%' isn't supported)	ShojiGenericFormView		(attribute type '%name%' isn't supported)
 arXiv	ReferenceView		arXiv

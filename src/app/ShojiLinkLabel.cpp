@@ -545,6 +545,14 @@ ShojiLinkLabel::SetFile(const entry_ref& file)
 }
 
 
+void
+ShojiLinkLabel::SetFollowable(bool followable)
+{
+    fFollowable = followable ? 1 : 0;
+    Invalidate();
+}
+
+
 bool
 ShojiLinkLabel::_Searches()
 {
@@ -562,6 +570,8 @@ ShojiLinkLabel::_Searches()
 bool
 ShojiLinkLabel::_Active()
 {
+    if (fFollowable >= 0)
+        return fFollowable == 1;
     if (Window() == NULL)
         return false;
     // (what the file has, whatever the number says: a work without a count can be cited by files here)

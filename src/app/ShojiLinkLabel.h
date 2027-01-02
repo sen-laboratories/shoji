@@ -89,6 +89,8 @@ class ShojiLinkLabel : public BView {
 
         /** the file that the form shows (a link that depends on other files, the organization or the abstract, looks for them from there) */
         void                SetFile(const entry_ref& file);
+        /** For a field that only the window knows about (the place of a context): whether there is something to follow, whatever the field has as text. */
+        void                SetFollowable(bool followable);
 
     private:
         /** whether the field has a text that can be followed (for an organization: whether there is one of that name; for an abstract: whether there is a file of it) */
@@ -107,4 +109,5 @@ class ShojiLinkLabel : public BView {
         bool                fCheckedFound;
         bool                fSearchable;    // the file is a Reference and this is the label of its source
         bool                fSearched;      // what _Searches() said last (the label changes with it)
+        int8                fFollowable = -1;   // SetFollowable(); -1: by the text of the field
 };

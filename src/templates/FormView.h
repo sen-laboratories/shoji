@@ -25,6 +25,11 @@ class FormView : public BGridView {
         BTextControl*   AddField(const char* attribute, const char* label);
         /** a row with a view of any kind in place of the text field (the accounts of a person): the view is named @p name, which is how Shoji finds it */
         void            AddView(const char* label, BView* view);
+        /**
+         * A row of several controls whose label stands beside the middle of them, as that of a text field does (AddView() sets it at the top, for a view of several lines).
+         * The label is named @p name + ":label".
+         */
+        void            AddControls(const char* name, const char* label, BView* view);
         /** nothing to do now that the grid sets the widths, kept so that a template says where it ends */
         void            Finish();
         /** the file is a text: the window puts an editor for it below the form */
